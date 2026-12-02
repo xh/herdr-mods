@@ -29,7 +29,7 @@ None.
 
 ## Settings
 
-`props.folder` in the layout block. Default: `~/Pictures/Herdr`. The day's photo is resized into `.cache/` in the mod folder, which git ignores.
+`props.folder` in the layout block. Default: `~/Pictures/Herdr`. The day's photo is resized into `~/.config/herdr-app/user/xh-photo/cache/`. Keep that folder out of any repo you sync `user/` with.
 
 ## Checked on
 

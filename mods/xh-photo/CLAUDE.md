@@ -18,6 +18,6 @@ A sidebar block that shows one photo a day, cover-filled (scaled to fill, center
 
 ## Gotchas
 
-- `image()` only loads paths under the app home. The day's photo is resized (`sips -Z 1600`, JPEG) into `.cache/` and shown from there. `.cache/` is gitignored and holds only the current pick.
+- `image()` only loads paths under the app home. The day's photo is resized (`sips -Z 1600`, JPEG) into `user/xh-photo/cache/` and shown from there. It holds only the current pick. Not the mod folder: a linked mod folder resolves outside the app home, and `fs` refuses it.
 - `fs.readdir` can't read outside the app home. The folder is listed with `exec("ls")`.
 - `sips` makes this macOS only.

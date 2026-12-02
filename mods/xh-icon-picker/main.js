@@ -4,8 +4,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { props, closeOverlay, theme, spaces, shared, setShared, appHome } from "herdr";
-import * as fs from "fs/promises";
+import { props, closeOverlay, theme, spaces, shared, setShared, appHome, readTextFile } from "herdr";
 
 const DIR = "mods/xh-icon-picker";
 const COLS = 9, CELL = 40, MAX = 45 * COLS; // a plain list: cap what it draws
@@ -37,7 +36,8 @@ export default class XhIconPicker extends View {
     if (this.index[set]) return;
     this.index[set] = [];
     cx.spawn(async (cx) => {
-      this.index[set] = JSON.parse(await fs.readFile(`${appHome()}/${DIR}/${set}-index.json`, "utf8"));
+      // readTextFile, not fs: fs refuses a mod folder that is a link out of the app home.
+      try { this.index[set] = JSON.parse(await readTextFile(`${appHome()}/${DIR}/${set}-index.json`) ?? "[]"); } catch { this.index[set] = []; }
       cx.notify();
     });
   }

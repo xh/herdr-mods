@@ -8,9 +8,10 @@ import * as fs from "fs/promises";
 // and show it for the rest of today. Right-click to delete the shown photo from the folder.
 // Double-click to show the next photo for the rest of today.
 // XH: the pick is day number mod count, so machines sharing a folder (iCloud Drive) show the same photo.
-// XH: image() only loads from the app home, so today's pick is resized into .cache/ here and shown from there.
+// XH: image() only loads from the app home, so today's pick is resized into user/xh-photo/cache/ and shown from
+// there. Not the mod folder: it may be a link out of the app home, where fs refuses to write.
 const DEFAULT_FOLDER = "~/Pictures/Herdr";
-const CACHE = "mods/xh-photo/.cache";
+const CACHE = "user/xh-photo/cache";
 const EXTS = ["jpg", "jpeg", "png", "webp", "gif", "heic"];
 const MAX_PX = 1600;
 
