@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Herdr 0.1.18, herdr-core 0.1.23. Each mod README records "Checked on Herdr 0.1.18".
+- Herdr app 0.1.18. Each mod README records "Checked on Herdr 0.1.18". Remote cores can be older than 0.1.23: don't rely on core features newer than 0.1.20 in remote calls.
 - Mods keep their current names, shared state keys, overlay names and block ids.
 - Personal files go in `~/.config/herdr-app/user/<mod>/`, never in a mod folder. A mod works with that folder empty or missing.
 - Nothing personal in the repo. Before every commit, run the deny check (Task 1) and get no output.
@@ -38,7 +38,7 @@
 - Create (local, never committed): `~/.config/herdr-app/user/herdr-mods/deny.txt`
 
 - [ ] **Step 1:** Write `.gitignore`: `jsconfig.json`, `*.d.ts`, `.cache/`, `__pycache__/`, `.DS_Store`, `node_modules/`.
-- [ ] **Step 2:** Write `AGENTS.md` from the design's "Agent guidance" section: the hard rules word for word, the "Open" paragraph, the animation advice. Add a "Mod README" template with these headings: what it does, needs (mods, shared keys, block ids, programs), works on, suggested keys, settings (`user/<mod>/` files and their defaults), checked on.
+- [ ] **Step 2:** Write `AGENTS.md` from the design's "Agent guidance" section: the hard rules word for word, the "Open" paragraph, the animation advice. Add a "Mod README" template with these headings: what it does, needs (mods, shared keys, block ids, programs), works on, layout (drop-in for which shipped mod, or the block and props it needs), suggested keys, settings (`user/<mod>/` files and their defaults), checked on.
 - [ ] **Step 3:** Write `CLAUDE.md` as one line: `Read AGENTS.md.`
 - [ ] **Step 4:** Write `README.md`: one paragraph on what the repo is, the install section from the design ("Link" and "Copy"), and an empty mod index table (mod, what it does, works on). Later tasks add rows.
 - [ ] **Step 5:** `deny.txt` exists already: the maintainer's client names, one per line. It stays in the private config repo only. The check matches whole words, ignoring case.
@@ -55,6 +55,7 @@
 - Produces: `bin/herdr-mods link | unlink <name> | status`. App home is `$HERDR_APP_HOME`, else `~/.config/herdr-app`. The list is `<app home>/user/herdr-mods/mods.txt`: one mod name per line, `#` comments and blank lines ignored. The clone is the script's own repo (`$(dirname "$0")/..`, resolved).
 - `link`: for each listed name, if `mods/<name>` is missing, create a symlink to `<clone>/mods/<name>`. If it is already that link, leave it. If it is a real folder or a link elsewhere, print `skip <name>: <reason>` and go on. A listed name with no folder in the clone prints `unknown <name>`. Then remove any link in `<app home>/mods/` that points into the clone and is not listed. Exit 0, or 1 if anything was skipped or unknown.
 - `unlink <name>`: remove that link only if it points into the clone.
+- `link` also makes `~/.local/share/herdr-mods/<name>` a link to `<clone>/mods/<name>` for each linked mod, and prunes the same way. Remote helpers are found there.
 - `status`: one line per mod in the clone: `linked`, `listed, not linked`, `blocked (folder)`, or `available`.
 
 - [ ] **Step 1: Write the failing tests.** Each test makes a temp app home and runs the script with `HERDR_APP_HOME` set.
@@ -66,6 +67,7 @@ test("link prunes unlisted links into the clone")      // link xh-tabs, remove i
 test("link leaves links elsewhere alone")              // mods/other -> /tmp/x survives link
 test("link reports unknown names")                     // mods.txt "nope" -> "unknown nope", exit 1
 test("link works with no mods.txt")                    // prints a hint naming the path, exit 0, creates nothing
+test("link fills ~/.local/share/herdr-mods")           // with HOME set to a temp dir: share/herdr-mods/xh-tabs -> <clone>/mods/xh-tabs
 test("unlink removes only links into the clone")
 test("status lists every mod in the clone with its state")
 ```
@@ -141,13 +143,13 @@ John Haynes agrees to `review` shipping under Apache-2.0 (confirmed by the maint
 **Tests:** `tests/xh-worktree.test.mjs`, `tests/xh-worktree-bin.test.mjs`, `tests/xh-stack.test.mjs`, `tests/xh-stack-driver.test.mjs` (moved, paths updated).
 
 **Interfaces:**
-- Produces: `helperDir(on, userHome, config)`. It returns `${appHome()}/mods/xh-worktree` locally. On another machine it returns `config.remoteDir` with a leading `~` expanded to `userHome`, defaulting to `${userHome}/.config/herdr-app/mods/xh-worktree`. `config` is `user/xh-worktree/config.json`, read with `readTextFile`, `{}` when missing.
+- Produces: `helperDir(on, userHome, config)`. It returns `${appHome()}/mods/xh-worktree` locally. On another machine it returns `config.remoteDir` with a leading `~` expanded to `userHome`, defaulting to `${userHome}/.local/share/herdr-mods/xh-worktree`. `helperNode(on, config)` returns `config.node` on another machine, else `"node"`. `config` is `user/xh-worktree/config.json`, read with `readTextFile`, `{}` when missing.
 
-- [ ] **Step 1: Write the failing tests** for `helperDir`: local, remote default, remote with `remoteDir: "~/dev/herdr-mods/mods/xh-worktree"`.
+- [ ] **Step 1: Write the failing tests** for `helperDir`: local, remote default, remote with `remoteDir: "~/tools/xh-worktree"`. For `helperNode`: default `node`, and `config.node: "/opt/node/bin/node"` used on a remote machine.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Move the files and implement `helperDir` in a pure module (`mods/xh-worktree/paths.js`). Use it in `main.js` and `stack.js`. The stale message at `stack.js:254` becomes `xh-stack.mjs on ${this.on} is out of date. Update herdr-mods there.`
+- [ ] **Step 3:** Move the files and implement `helperDir` in a pure module (`mods/xh-worktree/paths.js`). Use them in `main.js` and `stack.js`, running `xh-stack.mjs` with `helperNode`. The stale message at `stack.js:254` becomes `xh-stack.mjs on ${this.on} is out of date. Update herdr-mods there.`
 - [ ] **Step 4:** Run all four test files and `herdr-app check`. Expected: PASS.
-- [ ] **Step 5:** README: needs Hoist's setup-worktree and node, works on macOS and Linux, setting `remoteDir`.
+- [ ] **Step 5:** README: needs Hoist's setup-worktree and node, works on macOS and Linux, settings `remoteDir` and `node`.
 - [ ] **Step 6:** Grep for cross-mod asset references: `grep -rnoE "mods/[a-z0-9-]+/" mods/ | grep -v "mods/\([^/]*\)/.*mods/\1/"`. Every hit names a shipped Herdr mod or a dependency listed in that README. Fix any other.
 - [ ] **Step 7:** Commit and push: `Add xh-worktree with its helper scripts`.
 
@@ -170,10 +172,13 @@ John Haynes agrees to `review` shipping under Apache-2.0 (confirmed by the maint
 
 - [ ] **Step 1:** List every `exec` call: `grep -rn "exec(" mods/`. For each, note whether it passes `on:` and which program it runs. A remote call to anything but a system tool (git, sh, test, python3) gets an absolute path, or the README says so.
 - [ ] **Step 2:** List every animation: `grep -rnE "\.spin\(|\.frames\(|\.loop\(|\.transition\(" mods/`. Note them in the README under "works on".
-- [ ] **Step 3:** Set each README's "Works on" from steps 1 and 2: macOS, Linux, Windows app with remote core, or a subset.
-- [ ] **Step 4:** Commit and push: `Record where each mod works`.
+- [ ] **Step 3:** For local `exec` calls, a missing program (no `sh` on Windows) must fail softly: the panel keeps working and shows a quiet message. Fix any that throw into render.
+- [ ] **Step 4:** List large rounded surfaces: `grep -rnE "\.rounded\(" mods/`. Keep pane headers, tab bars and sidebars square, or note the cost in the README.
+- [ ] **Step 5:** `xh-sun`'s `fetch` must fail softly when TLS interception blocks it.
+- [ ] **Step 6:** Set each README's "Works on" and "Layout" from the steps above: macOS, Linux, Windows app with remote core, or a subset; drop-in for which shipped mod, or the block it needs.
+- [ ] **Step 7:** Commit and push: `Record where each mod works`.
 
-### Task 11: Switch the maintainer's laptop
+### Task 11: Switch the first Mac
 
 All changes here are in the private config repo (`~/.config/herdr-app`), except Step 6.
 
@@ -185,7 +190,7 @@ All changes here are in the private config repo (`~/.config/herdr-app`), except 
 - [ ] **Step 6:** Update the config repo's `CLAUDE.md` mod index to point at the clone. Commit and push the config repo.
 - [ ] **Step 7:** The herdr-mods clone switches to a `user/<name>` branch for day-to-day edits. `feature/bootstrap` still goes to `main` by PR.
 
-### Task 12: Second Mac, then PR
+### Task 12: Switch the second Mac, then PR
 
 - [ ] **Step 1:** On the second Mac, clone the repo to `~/dev/herdr-mods` first, then run `bin/xh-sync pull`, which removes the old folders and links the new ones. Verify as in Task 11 Step 5.
 - [ ] **Step 2:** Open a PR from `feature/bootstrap` into `main`. The body says what's in it and links `docs/design.md`.
@@ -193,5 +198,5 @@ All changes here are in the private config repo (`~/.config/herdr-app`), except 
 
 ## After this plan
 
-- The client stack vendors this repo as a submodule pinned to the merge commit and wraps chosen mods as packs. That happens in the client's own repo.
+- The client stack vendors this repo as a submodule pinned to the merge commit and wraps chosen mods as packs. Its Linux build needs two small changes there: follow symlinked pack folders, and run `git submodule update` after its pull.
 - Phase 2, the sync tool, gets its own design.

@@ -21,7 +21,10 @@ Facts that shape the design:
 - `appHome()` is `~/.config/herdr-app` on every platform, `~\.config\herdr-app` on Windows.
 - Mod folders can be symlinks. Herdr blocks imports from outside a mod's own folder, even through a link.
 - A remote `exec` gets a bare `PATH` (`/usr/local/bin:/usr/bin`). User tools and version-manager shims are missing.
-- Locked-down Windows desktops may have only Windows PowerShell 5.1, block unsigned `.ps1` files, and have no GPU.
+- With a Windows app and a remote core, there is no app home on the remote machine. Mod folders exist only on Windows.
+- On Windows, `exec` in a local space has git but no `sh`.
+- Remote cores can be older than the app's own core.
+- Locked-down Windows desktops may have only Windows PowerShell 5.1, block unsigned `.ps1` files, have no GPU, and intercept TLS, which can break a mod's `fetch`.
 - Some installs lag behind the latest Herdr release.
 
 ## Goals
@@ -97,8 +100,9 @@ Hard rules:
 - `exec` uses `on: space.machine` unless the mod is local-only by design, and the README says so.
 - A remote `exec` gets a bare `PATH`. Call system tools (git, sh, python3) or absolute paths, or set `PATH` yourself.
 - Local commands on Windows run inline (`powershell.exe -NoProfile -EncodedCommand`), never a `.ps1` file. Target Windows PowerShell 5.1 and keep the code ASCII.
-- A helper a mod runs on another machine must be found there through a path the person can set in `user/<mod>/`.
-- Each mod has a README: what it does, what it needs (other mods, shared keys, layout block ids, programs), where it works (macOS, Linux, Windows app with remote core), and the Herdr version it was last checked on.
+- A helper a mod runs on another machine lives in `~/.local/share/herdr-mods/<mod>/` there by default. `bin/herdr-mods link` fills that folder; a downstream installer can too. The folder and the interpreter (for example `node`) can be set in `user/<mod>/`.
+- A missing program or a failed command never breaks a mod. It shows a quiet message or hides the feature.
+- Each mod has a README: what it does, what it needs (other mods, shared keys, layout block ids, programs), where it works (macOS, Linux, Windows app with remote core), how it goes in a layout (a drop-in for a shipped mod with the same block and props, or the block it needs), and the Herdr version it was last checked on.
 - Mods don't ship `keys.json` changes. Editing `keys.json` freezes Herdr's default keys, so READMEs suggest keys to add by hand.
 - `herdr-app check` passes before a commit. Pure helpers get node tests.
 - Nothing personal in the repo.
@@ -106,7 +110,7 @@ Hard rules:
 
 Open: look, layout, behavior, new mods, experiments. A heavy personal change becomes a personal mod under its own name, outside the repo.
 
-Advice: keep animations few and cheap. Without a GPU, each one redraws the whole window on the CPU. A mod with motion can offer a setting to turn it off.
+Advice for machines without a GPU, where the CPU draws everything: large rounded surfaces cost the most, so keep big surfaces (pane headers, tab bars, sidebars) square or follow a setting. Keep animations few, since each one redraws the whole window. A mod with motion can offer a setting to turn it off.
 
 ## Mods in phase 1
 
@@ -122,7 +126,7 @@ Coupling to document in READMEs: shared keys `space.colors`, `xh.spaceIcons`, `s
 ## Installing
 
 - **Link (macOS, Linux):** clone the repo, list the mods you want, and `bin/herdr-mods link` links each into `~/.config/herdr-app/mods/`.
-- **Copy (Windows app, or anywhere links don't suit):** copy whole mod folders into the app's `mods/`. Never copy or overwrite `user/`. A downstream repo can vendor this repo as a submodule pinned to a commit and copy chosen mods in its own deploy step.
+- **Copy (Windows app, or anywhere links don't suit):** copy whole mod folders into the app's `mods/`. Never copy or overwrite `user/`. A downstream repo can vendor this repo as a submodule pinned to a commit and copy chosen mods in its own deploy step. It also installs the helpers of mods that run them remotely into `~/.local/share/herdr-mods/<mod>/` on each remote machine.
 
 ## Phase 2: sync tool (sketch)
 
@@ -130,7 +134,9 @@ A status-bar mod plus a script that tracks several repos per person: this one (f
 
 ## Status and next steps
 
-Decided: everything above for phase 1.
+Decided: everything above for phase 1. A review from the Windows-app-with-remote-core side found no blockers; its points are folded in above and in the plan.
+
+To pick this up on any machine: clone this repo, check out `feature/bootstrap`, and run `docs/plan.md` from the first unchecked task.
 
 Next:
 
