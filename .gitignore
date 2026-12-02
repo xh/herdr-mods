@@ -1,0 +1,6 @@
+jsconfig.json
+*.d.ts
+.cache/
+__pycache__/
+.DS_Store
+node_modules/
