@@ -38,3 +38,4 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 | `review` | Code review panel: changed files, diffs, comments sent to the agent | macOS |
 | `xh-agents` | Agents tree with branches, sub-terminals and Hoist servers under their agent | macOS |
 | `xh-servers` | Status bar block for the space's Hoist dev servers | macOS |
+| `xh-worktree` | Worktree and stack dialog, set up by Hoist's setup-worktree | macOS, Linux |

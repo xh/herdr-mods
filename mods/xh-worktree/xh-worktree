@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Run hoist-ai's provision-worktree.sh (the setup-worktree skill's script) from wherever it is installed.
+#
+#   xh-worktree [--claude] [args]
+#                               pass args straight to the script (stdout: the worktree path).
+#                               --claude warns when Claude in the worktree would lack the xh plugin.
+#   xh-worktree --open [--claude] [--open-from ID --open-as NAME] [args]
+#                               provision, then open the worktree as a Herdr space and close
+#                               this terminal. --claude starts Claude in the new space.
+#                               On failure or warnings, leave the output on screen.
+#                               --open-from: the core id of the machine whose window asked. The
+#                               space opens there (over hc), where this machine is called NAME.
+#                               Without it, the space opens in this machine's own window.
+#                               Member flags (after --open, for a driver that opens several worktrees):
+#                                 --name N         start Claude as "claude -n N" (with --claude)
+#                                 --task TEXT      first message for the new terminal
+#                                 --into-space ID  open a tab in space ID, not a new space
+#                                 --stay           never close this terminal or ask to close this tab
+#                                 --print          print "<worktree path><TAB><terminal address>" to stdout
+#                                 --no-focus       open the space or tab without taking focus
+#   xh-worktree --which         print the script path
+#   xh-worktree --plugin        print the user-scope xh@hoist-ai install path (exit 1: none)
+#
+# Run from a login shell (zsh -ilc) so nvm's pnpm and node are on PATH. Sets JAVA_HOME to JDK 21
+# (XH_JAVA_VERSION overrides) on macOS.
+# Warnings are stderr lines whose first non-blank text is "WARNING:", as the script's are.
+# Exit 5: script not found. Otherwise the script's own codes (1 failed, 2 usage, 3 needs a decision).
+set -uo pipefail
+
+# XH: the user-scope install is the one every worktree's Claude loads, so its script matches the
+# skill those sessions run. Project and local installs cover one folder and go stale.
+user_plugin() {
+    command -v claude >/dev/null 2>&1 || return 1
+    claude plugin list --json 2>/dev/null | python3 -c '
+import json, sys
+for p in json.load(sys.stdin):
+    if p.get("id") == "xh@hoist-ai" and p.get("scope") == "user" and p.get("installPath"):
+        print(p["installPath"]); sys.exit(0)
+sys.exit(1)' 2>/dev/null
+}
+
+plugin=$(user_plugin) || plugin=""
+
+find_script() {
+    local rel="skills/setup-worktree/scripts/provision-worktree.sh" c
+    for c in "${XH_PROVISION_WORKTREE:-}" \
+             ${plugin:+"$plugin/$rel"} \
+             $(ls -d "$HOME"/.claude/plugins/cache/hoist-ai/xh/*/ 2>/dev/null | sort -V -r | sed "s|/\$|/$rel|") \
+             "$HOME/.claude/plugins/marketplaces/hoist-ai/$rel" \
+             "$HOME/dev/hoist-ai/$rel"; do
+        [[ -n "$c" && -x "$c" ]] && { echo "$c"; return 0; }
+    done
+    return 1
+}
+
+case "${1:-}" in
+    --plugin) [[ -n "$plugin" ]] && { echo "$plugin"; exit 0; }; exit 1 ;;
+esac
+
+script=$(find_script) || { echo "xh-worktree: error: hoist-ai provision-worktree.sh (scripts/) not found. Update the xh@hoist-ai plugin." >&2; exit 5; }
+
+# Grails 7 needs Gradle itself on JDK 21, and the login shell's JAVA_HOME (sdkman) may be older.
+# The repo doesn't record its Java version, so the caller sets it, as xh-server does.
+if [[ -x /usr/libexec/java_home ]] && jh=$(/usr/libexec/java_home -v "${XH_JAVA_VERSION:-21}" 2>/dev/null); then
+    export JAVA_HOME="$jh"
+fi
+
+open=0; claude=0
+case "${1:-}" in
+    --which) echo "$script"; exit 0 ;;
+    --open) open=1; shift ;;
+esac
+from=""; as=""; name=""; task=""; into=""; stay=0; print=0; nofocus=0
+while :; do
+    case "${1:-}" in
+        --claude) claude=1; shift ;;
+        --name) name=${2:-}; shift 2 || shift ;;
+        --task) task=${2:-}; shift 2 || shift ;;
+        --into-space) into=${2:-}; shift 2 || shift ;;
+        --stay) stay=1; shift ;;
+        --print) print=1; shift ;;
+        --no-focus) nofocus=1; shift ;;
+        --open-from) from=${2:-}; shift 2 || shift ;;
+        --open-as) as=${2:-}; shift 2 || shift ;;
+        *) break ;;
+    esac
+done
+
+# XH: when this runs on another machine for a remote space, the space must open in the asking machine's window,
+# not this one's. That machine is the hc machine with the given core id. Checked on the dry run too.
+via=""
+if [[ -n "$from" || -n "$as" ]]; then
+    [[ -n "$from" && -n "$as" ]] || { echo "xh-worktree: usage error: --open-from and --open-as go together." >&2; exit 2; }
+    via=$(hc machine ls --json 2>/dev/null | python3 -c '
+import json, sys
+for m in json.load(sys.stdin).get("machines", []):
+    if m.get("id") == sys.argv[1] and m.get("name"):
+        print(m["name"]); sys.exit(0)
+sys.exit(1)' "$from") || {
+        echo "xh-worktree: error: $(hostname -s) has no hc machine for the machine that asked, so the new space can't open there. Link them with hc machine add." >&2
+        exit 1
+    }
+fi
+
+if (( claude )) && [[ -z "$plugin" ]]; then
+    echo "WARNING: xh@hoist-ai has no user-scope install, so Claude in the worktree will lack the xh skills. Run: claude plugin install xh@hoist-ai --scope user" >&2
+fi
+(( open )) || exec "$script" "$@"
+
+# XH: stderr goes through tee so the run stays visible and its warnings can be found after.
+# stdout (the worktree path) goes to a file.
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+"$script" "$@" 2>&1 >"$tmp/out" | tee "$tmp/err" >&2
+code=${PIPESTATUS[0]}
+path=$(tail -n 1 "$tmp/out")
+if [[ $code -ne 0 || ! -d "$path" ]]; then
+    { echo; echo "xh-worktree: provisioning stopped (exit $code). Fix the cause and run the same command again: it resumes."; } >&$(( print ? 2 : 1 ))
+    exit $code
+fi
+# Unnamed, so the space follows the checkout and nests under its repo.
+argv=()
+if (( claude )); then
+    if [[ -n "$name" ]]; then
+        argv=(--argv "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' claude -n "$name")")
+    else
+        argv=(--argv '["claude"]')
+    fi
+fi
+[[ -n "$task" ]] && argv+=(--task "$task")
+if [[ -n "$into" ]]; then
+    cmd=(tab.new --space "$into" --name "$name" ${argv[@]+"${argv[@]}"} --folder "$path")
+elif [[ -n "$via" ]]; then
+    cmd=(space.new --folder "$path" --machine "$as" ${argv[@]+"${argv[@]}"})
+else
+    cmd=(space.new --folder "$path" --machine '' ${argv[@]+"${argv[@]}"})
+fi
+(( nofocus )) && cmd+=(--focus false)
+# XH: hc exec runs its argv without a shell, so the task text and argv JSON need no quoting.
+if [[ -n "$via" ]]; then
+    opened=$(hc exec --on "$via" -- herdr-app do "${cmd[@]}") || { echo "xh-worktree: error: herdr-app failed: $opened" >&2; exit 1; }
+else
+    opened=$(herdr-app do "${cmd[@]}") || { echo "xh-worktree: error: herdr-app failed: $opened" >&2; exit 1; }
+fi
+if (( print )); then
+    term=$(printf '%s' "$opened" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("terminal",""))' 2>/dev/null)
+    if [[ -z "$term" ]]; then
+        echo "xh-worktree: error: herdr-app gave no terminal address. It printed: $opened" >&2
+        exit 1
+    fi
+    printf '%s\t%s\n' "$path" "$term"
+fi
+if grep -Eq '^[[:space:]]*WARNING:' "$tmp/err"; then
+    (( stay )) || { echo; echo "xh-worktree: the worktree is open in a new space, with the warnings above. Close this tab when done."; } >&$(( print ? 2 : 1 ))
+    exit 0
+fi
+(( stay )) && exit 0
+[[ -n "${HC_TERMINAL_ID:-}" ]] && hc kill "$HC_TERMINAL_ID" >/dev/null 2>&1
+exit 0
