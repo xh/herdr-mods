@@ -24,3 +24,6 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 
 | Mod | What it does | Works on |
 |---|---|---|
+| `xh-tabs` | Tab bar with space colors, recent-tab history and a Review button | macOS |
+| `xh-picker` | Go to any tab, most recent first | macOS |
+| `xh-pane` | Pane header with space color bar and a remote-machine badge | macOS |

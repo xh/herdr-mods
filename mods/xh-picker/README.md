@@ -1,0 +1,32 @@
+# xh-picker
+
+## What it does
+
+A "Go to" picker, cloned from Herdr's `picker` mod. Every tab is in one list, most recently shown first, so `cmd-p` then Enter goes back to the last tab. Tabs never shown follow in space order. Type to filter, arrows and Enter to go, `ctrl-d` to close a tab, Esc to leave. The last rows start new work: a tab here, or a space on this computer or on each connected machine.
+
+## Needs
+
+- Mods: `xh-tabs` for the recent order (without it, tabs fall back to space order). Herdr's shipped `workspace-chrome` for icons.
+- Shared keys: reads `xh-tabs.recent`. Reads and writes `space.colors` (assigns a color to a space that has none, the same way `xh-spaces` does).
+- Block ids: none. It opens as an overlay: `mod.open:xh-picker`.
+- Programs: none. Lists machines through `hc machine ls`.
+
+## Works on
+
+macOS. Linux and Windows app with remote core: not yet checked.
+
+## Layout
+
+Not a block. It opens as a popup overlay (see `mod.json`).
+
+## Suggested keys
+
+`"cmd-p": "mod.open:xh-picker"`
+
+## Settings
+
+None.
+
+## Checked on
+
+Herdr 0.1.18.
