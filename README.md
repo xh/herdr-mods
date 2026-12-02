@@ -7,6 +7,19 @@ Herdr mods that XH devs share and improve together: a tab bar, an agents tree, a
 - **Link (macOS, Linux):** clone the repo, list the mods you want, and `bin/herdr-mods link` links each into `~/.config/herdr-app/mods/`.
 - **Copy (Windows app, or anywhere links don't suit):** copy whole mod folders into the app's `mods/`. Never copy or overwrite `user/`. A downstream repo can vendor this repo as a submodule pinned to a commit and copy chosen mods in its own deploy step. It also installs the helpers of mods that run them remotely into `~/.local/share/herdr-mods/<mod>/` on each remote machine.
 
+### Link
+
+```sh
+git clone <this repo> ~/dev/herdr-mods
+mkdir -p ~/.config/herdr-app/user/herdr-mods
+printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
+~/dev/herdr-mods/bin/herdr-mods link     # link listed mods, remove links the list dropped
+~/dev/herdr-mods/bin/herdr-mods status   # every mod here: linked, listed, blocked or available
+~/dev/herdr-mods/bin/herdr-mods unlink xh-picker
+```
+
+`mods.txt` takes one mod name per line. `#` comments and blank lines are ignored. `link` never replaces a real folder or a link to somewhere else: it prints `skip <name>` and goes on. It also links each mod into `~/.local/share/herdr-mods/`, where mods find helpers they run on a machine. Set `HERDR_APP_HOME` to use another app home.
+
 ## Mods
 
 | Mod | What it does | Works on |

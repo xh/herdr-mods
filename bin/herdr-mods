@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Link chosen mods from this clone into the Herdr app's mods/ folder.
+#
+#   herdr-mods link            link every mod in the list, prune links the list dropped
+#   herdr-mods unlink <name>   remove one link into this clone
+#   herdr-mods status          show the state of every mod in this clone
+#
+# The list is <app home>/user/herdr-mods/mods.txt: one mod name per line,
+# '#' comments and blank lines ignored. The app home is $HERDR_APP_HOME,
+# else ~/.config/herdr-app. Linked mods also get a link in
+# ~/.local/share/herdr-mods/, where mods find helpers they run on a machine.
+#
+# Never deletes or replaces a real folder, or a link that points elsewhere.
+# Bash 3.2 compatible (macOS).
+
+set -u
+
+CLONE="$(cd "$(dirname "$0")/.." && pwd -P)"
+APP="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+LIST="$APP/user/herdr-mods/mods.txt"
+SHARE="$HOME/.local/share/herdr-mods"
+
+# Names from the list, one per line, comments and blanks dropped.
+listed_names() {
+  [ -f "$LIST" ] || return 0
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"
+    line="$(printf '%s' "$line" | tr -d '[:space:]')"
+    [ -n "$line" ] && printf '%s\n' "$line"
+  done < "$LIST"
+}
+
+is_listed() {
+  listed_names | grep -qxF -- "$1"
+}
+
+# Absolute target of a link, or nothing if not a link.
+link_target() {
+  [ -L "$1" ] || return 1
+  local t
+  t="$(readlink "$1")"
+  case "$t" in
+    /*) printf '%s\n' "$t" ;;
+    *) printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd -P)" "$t" ;;
+  esac
+}
+
+points_into_clone() {
+  local t
+  t="$(link_target "$1")" || return 1
+  case "$t" in
+    "$CLONE"/mods/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# place <dest> <target> <label>: make dest a link to target. Prints and
+# returns 1 when something else is in the way.
+place() {
+  local dest="$1" target="$2" label="$3" t
+  if [ -L "$dest" ]; then
+    t="$(link_target "$dest")"
+    [ "$t" = "$target" ] && return 0
+    echo "skip $label: $dest links to $t"
+    return 1
+  fi
+  if [ -e "$dest" ]; then
+    echo "skip $label: $dest is a real folder or file"
+    return 1
+  fi
+  mkdir -p "$(dirname "$dest")" && ln -s "$target" "$dest" && echo "linked $label"
+}
+
+# prune <dir>: remove links in dir that point into this clone and aren't listed.
+prune() {
+  local dir="$1" entry name
+  [ -d "$dir" ] || return 0
+  for entry in "$dir"/*; do
+    [ -L "$entry" ] || continue
+    points_into_clone "$entry" || continue
+    name="$(basename "$entry")"
+    is_listed "$name" && continue
+    rm "$entry" && echo "unlinked $name from $dir"
+  done
+}
+
+cmd_link() {
+  if [ ! -f "$LIST" ]; then
+    echo "No list yet. Name the mods you want, one per line, in $LIST"
+    return 0
+  fi
+  local status=0 name
+  for name in $(listed_names); do
+    if [ ! -d "$CLONE/mods/$name" ] || [ "$name" != "$(basename "$name")" ]; then
+      echo "unknown $name"
+      status=1
+      continue
+    fi
+    place "$APP/mods/$name" "$CLONE/mods/$name" "$name" || { status=1; continue; }
+    place "$SHARE/$name" "$CLONE/mods/$name" "$name (helpers)" || status=1
+  done
+  prune "$APP/mods"
+  prune "$SHARE"
+  return $status
+}
+
+cmd_unlink() {
+  local name="${1:-}"
+  if [ -z "$name" ]; then
+    echo "usage: herdr-mods unlink <name>"
+    return 2
+  fi
+  local dest="$APP/mods/$name" status=0
+  if points_into_clone "$dest"; then
+    rm "$dest" && echo "unlinked $name"
+  else
+    echo "skip $name: $dest is not a link into $CLONE"
+    status=1
+  fi
+  if points_into_clone "$SHARE/$name"; then
+    rm "$SHARE/$name"
+  fi
+  if is_listed "$name"; then
+    echo "note: $name is still in $LIST, so the next link puts it back"
+  fi
+  return $status
+}
+
+cmd_status() {
+  local dir name dest state
+  for dir in "$CLONE"/mods/*/; do
+    [ -d "$dir" ] || continue
+    name="$(basename "$dir")"
+    dest="$APP/mods/$name"
+    if [ "$(link_target "$dest" 2>/dev/null)" = "$CLONE/mods/$name" ]; then
+      state="linked"
+    elif [ -L "$dest" ]; then
+      state="blocked (link elsewhere)"
+    elif [ -e "$dest" ]; then
+      state="blocked (folder)"
+    elif is_listed "$name"; then
+      state="listed, not linked"
+    else
+      state="available"
+    fi
+    printf '%-20s %s\n' "$name" "$state"
+  done
+}
+
+case "${1:-}" in
+  link) cmd_link ;;
+  unlink) cmd_unlink "${2:-}" ;;
+  status) cmd_status ;;
+  *)
+    echo "usage: herdr-mods link | unlink <name> | status"
+    exit 2
+    ;;
+esac
