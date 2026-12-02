@@ -115,11 +115,12 @@ This is not a task to run on its own. Each move task follows it for every mod it
 **Mods:** `xh-reader`, `xh-md-picker`, `review`.
 **Tests:** `tests/xh-md.test.mjs`, `tests/xh-reader-link.test.mjs`, `tests/xh-reader-review.test.mjs`, and `review`'s own `*.test.js`, which stay in its folder.
 
-- [ ] **Step 1:** Ask the maintainer to confirm that John Haynes agrees to `review` shipping under Apache-2.0. Don't commit `review` until he has.
-- [ ] **Step 2:** Move each mod (Task 3). Keep the license files for vendored code (`vendor/marked.LICENSE.md`, `icons/LUCIDE-LICENSE.txt`).
-- [ ] **Step 3:** The `review` README credits John Haynes as its original author.
-- [ ] **Step 4:** Run `node --test tests/ mods/review/`. Expected: PASS.
-- [ ] **Step 5:** Commit and push: `Add the docs reader and the review panel`.
+John Haynes agrees to `review` shipping under Apache-2.0 (confirmed by the maintainer, 2026-12-02).
+
+- [ ] **Step 1:** Move each mod (Task 3). Keep the license files for vendored code (`vendor/marked.LICENSE.md`, `icons/LUCIDE-LICENSE.txt`).
+- [ ] **Step 2:** The `review` README credits John Haynes as its original author.
+- [ ] **Step 3:** Run `node --test tests/ mods/review/`. Expected: PASS.
+- [ ] **Step 4:** Commit and push: `Add the docs reader and the review panel`.
 
 ### Task 7: Agents tree and servers
 
