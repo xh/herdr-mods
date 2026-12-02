@@ -31,7 +31,7 @@ Advice for machines without a GPU, where the CPU draws everything: large rounded
 ## Before a commit
 
 - `herdr-app check mods/<name>` passes for every mod you touched.
-- `node --test tests/` passes.
+- `node --test` passes. With no arguments it finds `tests/*.test.mjs` and the `*.test.js` files in mod folders.
 - `git status` shows no `jsconfig.json` or `*.d.ts`.
 
 ## Mod README template
