@@ -4,4 +4,4 @@
 - `themes/xh.json`: the XH theme the layout uses. Copy it into `~/.config/herdr-app/themes/`.
 - `keys.md`: suggested keys to add by hand.
 
-On a machine without a GPU, set the layout's pane `"radius"` to `0`: rounded pane frames are the costliest thing to draw there. The mods round only small elements (buttons, chips, rows), never a pane header, tab bar or sidebar.
+The layout's panes are square (`"radius": 0`): rounded pane frames cost the most to draw on a machine without a GPU. The mods round only small elements (buttons, chips, rows), never a pane header, tab bar or sidebar.
