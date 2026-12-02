@@ -27,3 +27,9 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 | `xh-tabs` | Tab bar with space colors, recent-tab history and a Review button | macOS |
 | `xh-picker` | Go to any tab, most recent first | macOS |
 | `xh-pane` | Pane header with space color bar and a remote-machine badge | macOS |
+| `xh-spaces` | Spaces sidebar with colors, icons, groups and worktrees under their checkout | macOS |
+| `xh-menu` | Context menus with Icon, Next color, Group and worktree items (spaces bundle) | macOS |
+| `xh-icon-picker` | Pick a space's icon (spaces bundle) | macOS |
+| `xh-group-picker` | File a space under a group (spaces bundle) | macOS |
+| `xh-space-folder` | Ask for a folder for a new space on another machine (spaces bundle) | macOS |
+| `xh-new-menu` | The + menu: terminal, agent, space, worktree (spaces bundle) | macOS |
