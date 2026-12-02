@@ -33,3 +33,6 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 | `xh-group-picker` | File a space under a group (spaces bundle) | macOS |
 | `xh-space-folder` | Ask for a folder for a new space on another machine (spaces bundle) | macOS |
 | `xh-new-menu` | The + menu: terminal, agent, space, worktree (spaces bundle) | macOS |
+| `xh-reader` | Markdown reader pane with doc tabs and line comments for agents | macOS |
+| `xh-md-picker` | Pick a repo's markdown file and open it in `xh-reader` | macOS |
+| `review` | Code review panel: changed files, diffs, comments sent to the agent | macOS |
