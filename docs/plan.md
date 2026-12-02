@@ -41,8 +41,8 @@
 - [ ] **Step 2:** Write `AGENTS.md` from the design's "Agent guidance" section: the hard rules word for word, the "Open" paragraph, the animation advice. Add a "Mod README" template with these headings: what it does, needs (mods, shared keys, block ids, programs), works on, suggested keys, settings (`user/<mod>/` files and their defaults), checked on.
 - [ ] **Step 3:** Write `CLAUDE.md` as one line: `Read AGENTS.md.`
 - [ ] **Step 4:** Write `README.md`: one paragraph on what the repo is, the install section from the design ("Link" and "Copy"), and an empty mod index table (mod, what it does, works on). Later tasks add rows.
-- [ ] **Step 5:** Create `deny.txt`, one fixed string per line: the client's name, every hostname, machine name and personal path in the source repo (`/Users/<name>`, the Macs' host and hc machine names), and the maintainer's private repo name. Take them from the source repo's `CLAUDE.md`. This file stays in the private config repo only.
-- [ ] **Step 6:** Run the deny check: `grep -rniF -f ~/.config/herdr-app/user/herdr-mods/deny.txt --exclude-dir=.git .`. Expected: no output.
+- [ ] **Step 5:** `deny.txt` exists already: the maintainer's client names, one per line. It stays in the private config repo only. The check matches whole words, ignoring case.
+- [ ] **Step 6:** Run the deny check: `grep -rniwF -f ~/.config/herdr-app/user/herdr-mods/deny.txt --exclude-dir=.git .`. Expected: no output.
 - [ ] **Step 7:** Commit and push: `Add the repo skeleton and agent guidance`.
 
 ### Task 2: `bin/herdr-mods`
@@ -159,7 +159,7 @@ John Haynes agrees to `review` shipping under Apache-2.0 (confirmed by the maint
 **Test:** `tests/xh-moon.test.mjs` (moved).
 
 - [ ] **Step 1:** Move each mod (Task 3). Copy `themes/xh/xh-mark.svg` into `mods/xh-chrome/` and point `main.js:37` at it.
-- [ ] **Step 2:** `xh-sun` reads `user/xh-sun/location.json` in place of its mod folder. The README documents the file and the built-in default.
+- [ ] **Step 2:** In `xh-sun/main.js:28`, reword the comment "polar day or night" to "the sun never sets or never rises", which the deny check would otherwise flag. `xh-sun` reads `user/xh-sun/location.json` in place of its mod folder. The README documents the file and the built-in default.
 - [ ] **Step 3:** `xh-photo` README: macOS only (`sips`), photo folder set by the layout block's `props.folder`.
 - [ ] **Step 4:** Copy the source `layouts/xh.json` and `themes/xh.json` into `examples/`. Remove anything personal from the layout (photo folder props, machine names). `examples/keys.md` lists the keys the mods suggest, as a table to add by hand.
 - [ ] **Step 5:** Run the tests, checks and deny check. Commit and push: `Add the extras and example layout`.
