@@ -1,0 +1,58 @@
+// Master copy. mods/xh-agents/servers.js is a copy of this file (mods can't import from another
+// mod's folder): edit here, then copy it there. tests/xh-servers.test.mjs checks they match.
+//
+// Reading `xh-server status --all --json` (@xh/hoist-cli). Pure: no herdr imports.
+
+export const PROCS = ["rsbuild", "grails"];
+// The Hoist libraries the Checkouts dialog offers to add, with xh-checkouts' short names.
+export const HOIST_LIBS = [
+  { id: "@xh/hoist", name: "hoist-react" },
+  { id: "io.xh:hoist-core", name: "hoist-core" },
+];
+
+// A Gradle id (group:name) is Grails', an npm name is Rsbuild's.
+export const procOf = (id) => (id.includes(":") ? "grails" : "rsbuild");
+const norm = (path) => (path ?? "").replace(/\/+$/, "");
+const has = (list, id) => (list ?? []).some((c) => c.id === id);
+
+// This folder's stack first (even when stopped), then any other stack with something up.
+export function stacksToShow(data) {
+  const all = data?.stacks ?? [];
+  const mine = all.find((s) => s.root === data?.root);
+  const others = all.filter((s) => s !== mine && PROCS.some((p) => s[p].state !== "stopped"));
+  return mine ? [mine, ...others] : others;
+}
+
+// The process started with at least one local checkout (hoist-react, hoist-core or a companion
+// package): its square is split.
+export const isInline = (s, p) => (s?.[p]?.checkouts ?? []).length > 0;
+// The record lists that id, so the next start or restart builds against its checkout.
+export const inRecord = (s, id) => has(s?.record, id);
+
+// A running process started with other checkouts than the record now lists for it.
+export function needsRestart(s, p) {
+  const e = s?.[p];
+  if (!e || e.state === "stopped" || e.external) return false;
+  const key = (list) => (list ?? []).filter((c) => procOf(c.id) === p).map((c) => `${c.id}=${norm(c.path)}`).sort().join("\n");
+  return key(e.checkouts) !== key(s.record);
+}
+
+// Stopped with a failing exit that nobody asked for.
+export const crashed = (e) =>
+  e?.state === "stopped" && e.exitCode != null && e.exitCode !== 0 && !e.stoppedByRequest;
+
+// Owner (the XH_SERVER_OWNER that started it) -> [{stack, proc}], for servers that are up or crashed.
+export function serversByOwner(data) {
+  const out = new Map();
+  for (const s of data?.stacks ?? []) {
+    for (const p of PROCS) {
+      const e = s[p];
+      if (!e?.owner || (e.state === "stopped" && !crashed(e))) continue;
+      if (!out.has(e.owner)) out.set(e.owner, []);
+      out.get(e.owner).push({ stack: s, proc: p });
+    }
+  }
+  return out;
+}
+
+export const serverName = (s, p) => [s.app, p, s[p]?.port].filter(Boolean).join("-");

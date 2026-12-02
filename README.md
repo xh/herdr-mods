@@ -36,3 +36,5 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 | `xh-reader` | Markdown reader pane with doc tabs and line comments for agents | macOS |
 | `xh-md-picker` | Pick a repo's markdown file and open it in `xh-reader` | macOS |
 | `review` | Code review panel: changed files, diffs, comments sent to the agent | macOS |
+| `xh-agents` | Agents tree with branches, sub-terminals and Hoist servers under their agent | macOS |
+| `xh-servers` | Status bar block for the space's Hoist dev servers | macOS |
