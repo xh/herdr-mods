@@ -39,3 +39,8 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 | `xh-agents` | Agents tree with branches, sub-terminals and Hoist servers under their agent | macOS |
 | `xh-servers` | Status bar block for the space's Hoist dev servers | macOS |
 | `xh-worktree` | Worktree and stack dialog, set up by Hoist's setup-worktree | macOS, Linux |
+| `xh-chrome` | Sidebar brand row with search and the collapse toggle | macOS |
+| `xh-moon` | Lunar cycle bar for the sidebar (extra) | macOS |
+| `xh-oracle` | A small daily oracle for the sidebar (extra) | macOS |
+| `xh-sun` | Day and night bar for the sidebar (extra) | macOS |
+| `xh-photo` | A photo a day from a folder (extra) | macOS only |

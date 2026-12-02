@@ -1,0 +1,270 @@
+{
+  "id": "root",
+  "cloned_from": {
+    "name": "main",
+    "version": "0.1.15"
+  },
+  "type": "row",
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "children": [
+        {
+          "id": "brand",
+          "type": "block",
+          "content": {
+            "mod": "xh-chrome"
+          },
+          "size": {
+            "px": 40
+          },
+          "window_drag": true
+        },
+        {
+          "id": "sidebar-lists",
+          "type": "column",
+          "children": [
+            {
+              "id": "sidebar-upper",
+              "type": "column",
+              "children": [
+                {
+                  "id": "spaces",
+                  "type": "block",
+                  "content": {
+                    "mod": "xh-spaces"
+                  },
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 90
+                },
+                {
+                  "id": "agents",
+                  "type": "block",
+                  "content": {
+                    "mod": "xh-agents"
+                  },
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 90
+                },
+                {
+                  "id": "sun",
+                  "type": "block",
+                  "content": {
+                    "mod": "xh-sun"
+                  },
+                  "size": {
+                    "px": 28
+                  },
+                  "min": 28,
+                  "max": 28
+                },
+                {
+                  "id": "moon",
+                  "type": "block",
+                  "content": {
+                    "mod": "xh-moon"
+                  },
+                  "size": {
+                    "px": 28
+                  },
+                  "min": 28,
+                  "max": 28
+                },
+                {
+                  "id": "oracle",
+                  "type": "block",
+                  "content": {
+                    "mod": "xh-oracle"
+                  },
+                  "size": {
+                    "px": 98
+                  },
+                  "min": 98,
+                  "max": 98
+                }
+              ],
+              "size": {
+                "weight": 1
+              },
+              "min": 330
+            },
+            {
+              "id": "photo",
+              "type": "block",
+              "content": {
+                "mod": "xh-photo"
+              },
+              "size": {
+                "px": 150
+              },
+              "min": 60,
+              "max": 400
+            }
+          ]
+        }
+      ],
+      "size": {
+        "px": 268
+      },
+      "min": 44,
+      "max": 480,
+      "background": "chrome",
+      "resizable": false
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "children": [
+        {
+          "id": "tabs",
+          "type": "block",
+          "content": {
+            "mod": "xh-tabs"
+          },
+          "size": {
+            "px": 36
+          },
+          "window_drag": true
+        },
+        {
+          "id": "work-body",
+          "type": "row",
+          "children": [
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "header": {
+                    "content": {
+                      "mod": "xh-pane"
+                    },
+                    "reveal": "always",
+                    "height": 26,
+                    "position": "top"
+                  },
+                  "background": "background",
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "accent"
+                  },
+                  "radius": 4,
+                  "gap": 10,
+                  "lone": true
+                }
+              }
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "children": [
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "children": [
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "files"
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "changes"
+                      }
+                    }
+                  ],
+                  "active": "files"
+                }
+              ],
+              "size": {
+                "px": 368
+              },
+              "min": 280,
+              "max": 900,
+              "hidden": true
+            },
+            {
+              "id": "review",
+              "type": "block",
+              "content": {
+                "mod": "review"
+              },
+              "size": {
+                "px": 900
+              },
+              "min": 400,
+              "max": 1600,
+              "hidden": true
+            }
+          ],
+          "padding": 10,
+          "gap": 10
+        },
+        {
+          "id": "status-row",
+          "type": "row",
+          "children": [
+            {
+              "id": "status",
+              "type": "block",
+              "content": {
+                "mod": "workspace-status"
+              }
+            },
+            {
+              "id": "xh-servers",
+              "type": "block",
+              "content": {
+                "mod": "xh-servers"
+              },
+              "size": {
+                "px": 360
+              }
+            }
+          ],
+          "size": {
+            "px": 28
+          },
+          "resizable": false
+        }
+      ],
+      "resizable": false
+    }
+  ],
+  "background": "canvas",
+  "theme": "xh",
+  "font": "GeistMono Nerd Font Mono",
+  "font_size": 13,
+  "ui_font": "Geist Mono",
+  "terminal_padding": [
+    10,
+    10
+  ],
+  "divider": {
+    "width": 1,
+    "color": "border"
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    14
+  ],
+  "preview": "layouts/xh.svg",
+  "link_handlers": [
+    "xh-reader"
+  ]
+}
