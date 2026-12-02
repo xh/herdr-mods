@@ -13,7 +13,7 @@ A dialog that lists the `.md` files of the space's git repo, fuzzy filtered, and
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. `git` and `sh` run on the space's machine. Path mode needs `sh`, so it fails softly in a local Windows space. From a code audit; only macOS has been run so far.
 
 ## Layout
 

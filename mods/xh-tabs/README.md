@@ -20,7 +20,7 @@ A tab bar, cloned from Herdr's `tabs` mod. It adds:
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs run. Window buttons switch to Windows style when the window draws its own. Motion: a spinner on working agents (the same as Herdr's own mods). From a code audit; only macOS has been run so far.
 
 ## Layout
 

@@ -13,7 +13,7 @@ A thin sidebar bar for the current half of the lunar cycle, filled to now. Waxin
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs or network. From a code audit; only macOS has been run so far.
 
 ## Layout
 

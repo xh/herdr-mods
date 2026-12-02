@@ -13,7 +13,7 @@ A low-key oracle in the sidebar: the moon's sign and phase, computed locally, an
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs or network. The Cochin serif is a macOS font; elsewhere the default font shows. Motion: a short fade when you click it. From a code audit; only macOS has been run so far.
 
 ## Layout
 

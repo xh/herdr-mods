@@ -78,7 +78,8 @@ export default class XhPhoto extends View {
       const ext = src.split(".").pop().toLowerCase(), base = slug(src.split("/").pop());
       let name = `${base}.${ext}`;
       for (let i = 2; taken.includes(name); i++) name = `${base}-${i}.${ext}`;
-      await exec("cp", [src, `${this.folder}/${name}`]);
+      const ok = await exec("cp", [src, `${this.folder}/${name}`]).then((r) => r.code === 0, () => false);
+      if (!ok) return;
       localStorage.setItem("pin", JSON.stringify({ day: this.day, name }));
       this.load(cx);
     });

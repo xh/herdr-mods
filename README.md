@@ -22,25 +22,27 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 
 ## Mods
 
+Windows* means the Windows app with a remote core. Only macOS has been run so far: the rest comes from a code audit. Each mod's README has the details.
+
 | Mod | What it does | Works on |
 |---|---|---|
-| `xh-tabs` | Tab bar with space colors, recent-tab history and a Review button | macOS |
-| `xh-picker` | Go to any tab, most recent first | macOS |
-| `xh-pane` | Pane header with space color bar and a remote-machine badge | macOS |
-| `xh-spaces` | Spaces sidebar with colors, icons, groups and worktrees under their checkout | macOS |
-| `xh-menu` | Context menus with Icon, Next color, Group and worktree items (spaces bundle) | macOS |
-| `xh-icon-picker` | Pick a space's icon (spaces bundle) | macOS |
-| `xh-group-picker` | File a space under a group (spaces bundle) | macOS |
-| `xh-space-folder` | Ask for a folder for a new space on another machine (spaces bundle) | macOS |
-| `xh-new-menu` | The + menu: terminal, agent, space, worktree (spaces bundle) | macOS |
-| `xh-reader` | Markdown reader pane with doc tabs and line comments for agents | macOS |
-| `xh-md-picker` | Pick a repo's markdown file and open it in `xh-reader` | macOS |
-| `review` | Code review panel: changed files, diffs, comments sent to the agent | macOS |
-| `xh-agents` | Agents tree with branches, sub-terminals and Hoist servers under their agent | macOS |
-| `xh-servers` | Status bar block for the space's Hoist dev servers | macOS |
+| `xh-tabs` | Tab bar with space colors, recent-tab history and a Review button | macOS, Linux, Windows* |
+| `xh-picker` | Go to any tab, most recent first | macOS, Linux, Windows* |
+| `xh-pane` | Pane header with space color bar and a remote-machine badge | macOS, Linux, Windows* |
+| `xh-spaces` | Spaces sidebar with colors, icons, groups and worktrees under their checkout | macOS, Linux, Windows* |
+| `xh-menu` | Context menus with Icon, Next color, Group and worktree items (spaces bundle) | macOS, Linux, Windows* |
+| `xh-icon-picker` | Pick a space's icon (spaces bundle) | macOS, Linux, Windows* |
+| `xh-group-picker` | File a space under a group (spaces bundle) | macOS, Linux, Windows* |
+| `xh-space-folder` | Ask for a folder for a new space on another machine (spaces bundle) | macOS, Linux, Windows* |
+| `xh-new-menu` | The + menu: terminal, agent, space, worktree (spaces bundle) | macOS, Linux, Windows* |
+| `xh-reader` | Markdown reader pane with doc tabs and line comments for agents | macOS, Linux, Windows* |
+| `xh-md-picker` | Pick a repo's markdown file and open it in `xh-reader` | macOS, Linux, Windows* |
+| `review` | Code review panel: changed files, diffs, comments sent to the agent | macOS, Linux, Windows* |
+| `xh-agents` | Agents tree with branches, sub-terminals and Hoist servers under their agent | macOS, Linux, Windows* |
+| `xh-servers` | Status bar block for the space's Hoist dev servers | macOS, Linux |
 | `xh-worktree` | Worktree and stack dialog, set up by Hoist's setup-worktree | macOS, Linux |
-| `xh-chrome` | Sidebar brand row with search and the collapse toggle | macOS |
-| `xh-moon` | Lunar cycle bar for the sidebar (extra) | macOS |
-| `xh-oracle` | A small daily oracle for the sidebar (extra) | macOS |
-| `xh-sun` | Day and night bar for the sidebar (extra) | macOS |
+| `xh-chrome` | Sidebar brand row with search and the collapse toggle | macOS, Linux, Windows* |
+| `xh-moon` | Lunar cycle bar for the sidebar (extra) | macOS, Linux, Windows* |
+| `xh-oracle` | A small daily oracle for the sidebar (extra) | macOS, Linux, Windows* |
+| `xh-sun` | Day and night bar for the sidebar (extra) | macOS, Linux, Windows* |
 | `xh-photo` | A photo a day from a folder (extra) | macOS only |

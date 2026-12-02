@@ -15,7 +15,7 @@ The + menu, cloned from Herdr's `new-menu` mod: a terminal, an agent from the in
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs run. From a code audit; only macOS has been run so far.
 
 ## Checked on
 

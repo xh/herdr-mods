@@ -14,7 +14,7 @@ A markdown docs reader in a pane. Rendered or Source mode, live reload, doc tabs
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core, with two gaps away from macOS: web links open through `open` (macOS only; elsewhere the click does nothing), and sending comments needs `hc` on the app machine's `PATH`. A clicked path is resolved with `sh` on the terminal's machine; on a local Windows terminal that fails and the click goes to the OS opener. From a code audit; only macOS has been run so far.
 
 ## Layout
 

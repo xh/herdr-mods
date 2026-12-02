@@ -13,7 +13,7 @@ A thin sidebar bar for the current stretch of day or night, filled to now. By da
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. The IP lookup uses `fetch`. If it fails (offline, or TLS interception on a locked-down desktop) the bar keeps the last known spot, or says "Locating…": set `user/xh-sun/location.json` there. From a code audit; only macOS has been run so far.
 
 ## Layout
 

@@ -29,7 +29,7 @@ The spaces sidebar, cloned from Herdr's `spaces` mod. It adds:
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. Git runs on each space's machine (`on:`), and only system `git` is called there. From a code audit; only macOS has been run so far.
 
 ## Checked on
 

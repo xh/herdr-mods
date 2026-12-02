@@ -15,7 +15,7 @@ Context menus, cloned from Herdr's `menu` mod. The space menu adds Icon… (open
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. Git runs on the space's machine. From a code audit; only macOS has been run so far.
 
 ## Checked on
 

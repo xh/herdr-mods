@@ -13,7 +13,7 @@ A "Go to" picker, cloned from Herdr's `picker` mod. Every tab is in one list, mo
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs run. Motion: a spinner on working agents (the same as Herdr's own mods). From a code audit; only macOS has been run so far.
 
 ## Layout
 

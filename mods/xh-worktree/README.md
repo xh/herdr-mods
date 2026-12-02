@@ -14,7 +14,7 @@ A worktree dialog, cloned from Herdr's `worktree` mod. One list opens a checkout
 
 ## Works on
 
-macOS and Linux. Windows app with remote core: not yet checked.
+macOS and Linux. Remote spaces work when the space's machine has `zsh`, `node` and the helpers in its helper folder. Windows app with remote core: not yet checked; the helper folder must be filled on the remote machine by `bin/herdr-mods link` there or a downstream installer. Motion: a text spinner while busy. From a code audit; only macOS has been run so far.
 
 ## Layout
 

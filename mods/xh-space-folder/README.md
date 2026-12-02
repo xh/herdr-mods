@@ -15,7 +15,7 @@ A small dialog that asks for a folder when you start a space on another machine,
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. It only runs for another machine's spaces, and calls `sh` there. From a code audit; only macOS has been run so far.
 
 ## Checked on
 

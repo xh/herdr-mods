@@ -13,7 +13,7 @@ A sidebar block that shows one photo a day, scaled to fill. Every image in a fol
 
 ## Works on
 
-macOS only (`sips` resizes the photo). Local-only by design: the photos are on this computer.
+macOS only (`sips` resizes the photo). Local-only by design: the photos are on this computer, so no call uses `on:`. Motion: none.
 
 ## Layout
 

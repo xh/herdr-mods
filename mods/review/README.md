@@ -16,7 +16,7 @@ Changed files on the left, the selected file's diff on the right, for the shown 
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core (remote spaces only). Git runs on the space's machine through `env`, with `cp` and `ls`, all system tools. A local Windows space has no `env`, so the panel shows an error there. Sending comments needs `hc` on the app machine's `PATH`. Motion: none. From a code audit; only macOS has been run so far.
 
 ## Layout
 

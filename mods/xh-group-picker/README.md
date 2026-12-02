@@ -15,7 +15,7 @@ A dialog that files a space under a named group. A group is kept by repo name (e
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs run. From a code audit; only macOS has been run so far.
 
 ## Checked on
 

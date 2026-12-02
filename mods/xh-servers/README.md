@@ -13,7 +13,7 @@ A status bar block for the current space's Hoist dev servers: one square per pro
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS and Linux. Local-only by design: Hoist dev servers run on the computer that runs the app, so every call runs here without `on:`. It needs `zsh`, and the app's URL button uses `open` (macOS; elsewhere the click does nothing). A missing CLI shows "xh-server unavailable". Motion: a pulsing square while a server starts or stops. From a code audit; only macOS has been run so far.
 
 ## Layout
 

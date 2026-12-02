@@ -14,7 +14,7 @@ The agents list, cloned from Herdr's `agents` mod, drawn as a tree. Each agent r
 
 ## Works on
 
-macOS. Linux and Windows app with remote core: not yet checked.
+macOS, Linux, Windows app with remote core. No programs run (server logs open in an `hc` terminal). Server rows need `xh-servers`, which is macOS and Linux only. Motion: a spinner on working agents, and a pulsing square while a server starts or stops. From a code audit; only macOS has been run so far.
 
 ## Layout
 

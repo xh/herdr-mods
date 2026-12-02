@@ -197,7 +197,7 @@ export default class XhServers extends View {
         : [this.button(t, `${id}-stop`, "Stop", cx => this.act(cx, s, "stop", p)), ...(e.external || s.orphan ? [] : [restart])];
     const port = e.port && div().id(`${id}-port`).text_color(t.dim).cursor_pointer().hover(st => st.text_color(t.accent))
       .tooltip(p === "rsbuild" ? "Open the app" : "Ping the server")
-      .on_click(() => exec("open", [p === "rsbuild" ? `http://localhost:${e.port}/app/` : `http://localhost:${e.port}/xh/ping`]))
+      .on_click(() => exec("open", [p === "rsbuild" ? `http://localhost:${e.port}/app/` : `http://localhost:${e.port}/xh/ping`]).catch(() => {}))
       .child(`:${e.port}`);
     const state = crashed(e) ? `Exited ${e.exitCode}` : STATE_TEXT[e.state];
     const tag = (tagId, text, color) => div().id(tagId).flex_none().px(5).rounded(3).bg(t.raised).text_size(10.5).text_color(color).child(text);
