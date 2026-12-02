@@ -159,7 +159,7 @@ John Haynes agrees to `review` shipping under Apache-2.0 (confirmed by the maint
 **Test:** `tests/xh-moon.test.mjs` (moved).
 
 - [ ] **Step 1:** Move each mod (Task 3). Copy `themes/xh/xh-mark.svg` into `mods/xh-chrome/` and point `main.js:37` at it.
-- [ ] **Step 2:** In `xh-sun/main.js:28`, reword the comment "polar day or night" to "the sun never sets or never rises", which the deny check would otherwise flag. `xh-sun` reads `user/xh-sun/location.json` in place of its mod folder. The README documents the file and the built-in default.
+- [ ] **Step 2:** In `xh-sun/main.js:28`, reword the comment so the deny check passes, for example "the sun never sets or never rises". `xh-sun` reads `user/xh-sun/location.json` in place of its mod folder. The README documents the file and the built-in default.
 - [ ] **Step 3:** `xh-photo` README: macOS only (`sips`), photo folder set by the layout block's `props.folder`.
 - [ ] **Step 4:** Copy the source `layouts/xh.json` and `themes/xh.json` into `examples/`. Remove anything personal from the layout (photo folder props, machine names). `examples/keys.md` lists the keys the mods suggest, as a table to add by hand.
 - [ ] **Step 5:** Run the tests, checks and deny check. Commit and push: `Add the extras and example layout`.
