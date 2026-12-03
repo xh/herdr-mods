@@ -194,7 +194,7 @@ All changes here are in the private config repo (`~/.config/herdr-app`), except 
 
 - [ ] **Step 1:** On the second Mac, clone the repo to `~/dev/herdr-mods` first, then run `bin/xh-sync pull`, which removes the old folders and links the new ones. Verify as in Task 11 Step 5.
 - [ ] **Step 2:** Open a PR from `feature/bootstrap` into `main`. The body says what's in it and links `docs/design.md`.
-- [ ] **Step 3:** After merge, turn on branch protection for `main`: require a pull request, no required reviews.
+- [ ] **Step 3:** Dropped: no branch protection on `main` unless asked for later.
 
 ## After this plan
 

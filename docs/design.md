@@ -83,8 +83,8 @@ herdr-mods/
 ## Branches
 
 ```text
-main               protected: PR only
-feature/<topic>    anyone; try it, then PR into main
+main               shared; merge in directly or by PR (no branch protection for now)
+feature/<topic>    anyone; try it, then merge or PR into main
 user/<name>        long-lived personal branch; its owner keeps it up to date with main
 ```
 
