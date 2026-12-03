@@ -2,6 +2,41 @@
 
 Herdr mods that XH devs share and improve together: a tab bar, an agents tree, a spaces sidebar, a code review panel, a docs reader and more. Pick the mods you want. Your own settings live outside the repo, in `~/.config/herdr-app/user/<mod>/`, so updating a mod never touches them. See `AGENTS.md` before changing a mod, and `docs/design.md` for the why.
 
+## Quick start: the full XH setup
+
+These steps set up a Mac with every mod, the XH layout and theme. An agent can follow them as written. It needs Herdr installed and opened once, so `~/.config/herdr-app` exists. The mods were last checked on Herdr 0.1.18.
+
+1. Clone the repo:
+   ```sh
+   git clone https://github.com/xh/herdr-mods.git ~/dev/herdr-mods
+   ```
+2. List every mod and link them. If a `mods.txt` already exists, merge into it, don't overwrite it.
+   ```sh
+   mkdir -p ~/.config/herdr-app/user/herdr-mods
+   ls ~/dev/herdr-mods/mods > ~/.config/herdr-app/user/herdr-mods/mods.txt
+   ~/dev/herdr-mods/bin/herdr-mods link
+   ```
+   `skip <name>` means a mod folder with that name is already in `~/.config/herdr-app/mods/`. Ask the person before you move it aside, then run `link` again.
+3. Copy the layout and theme, then switch to the layout. Ask first if `layouts/xh.json` or `themes/xh.json` already exist.
+   ```sh
+   cp ~/dev/herdr-mods/examples/layouts/xh.json ~/dev/herdr-mods/examples/layouts/xh.svg ~/.config/herdr-app/layouts/
+   cp ~/dev/herdr-mods/examples/themes/xh.json ~/.config/herdr-app/themes/
+   herdr-app do layout.switch --name xh
+   ```
+4. Keys: show the person `examples/keys.md` and add the ones they want to `keys.json` by hand. Never replace `keys.json`.
+5. Programs for the Hoist mods. Without them these mods show a quiet message and the rest work.
+   - `xh-servers`: `@xh/hoist-cli` (`npm install -g @xh/hoist-cli@next`), with `xh-server` and `xh-checkouts` linked into `~/.local/bin`.
+   - `xh-worktree`: Claude Code with the `xh@hoist-ai` plugin at user scope, and `node` 22.7 or later on the login shell's `PATH`.
+6. Personal settings are optional and live in `~/.config/herdr-app/user/<mod>/`. Each mod's README lists them. The one most people set is `xh-photo`'s photo folder: its `props.folder` in `layouts/xh.json` (default `~/Pictures/Herdr`).
+7. Verify:
+   - `~/dev/herdr-mods/bin/herdr-mods status` shows every mod `linked`.
+   - `herdr-app status` shows `"errors": []`.
+   - `herdr-app shot` saves a picture of the window to check.
+
+To update later: `git -C ~/dev/herdr-mods pull --ff-only && ~/dev/herdr-mods/bin/herdr-mods link`. Only the mods that changed reload.
+
+To pick fewer mods, see the table under Mods. Then drop the blocks of skipped mods from the layout (see `examples/README.md`). Keep the spaces bundle together.
+
 ## Install
 
 - **Link (macOS, Linux):** clone the repo, list the mods you want, and `bin/herdr-mods link` links each into `~/.config/herdr-app/mods/`.
@@ -10,7 +45,7 @@ Herdr mods that XH devs share and improve together: a tab bar, an agents tree, a
 ### Link
 
 ```sh
-git clone <this repo> ~/dev/herdr-mods
+git clone https://github.com/xh/herdr-mods.git ~/dev/herdr-mods
 mkdir -p ~/.config/herdr-app/user/herdr-mods
 printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 ~/dev/herdr-mods/bin/herdr-mods link     # link listed mods, remove links the list dropped
