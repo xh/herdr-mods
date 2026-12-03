@@ -82,6 +82,35 @@ test("link replaces an old copy that holds only app-written files", () => {
   assert.equal(r.code, 1);
 });
 
+test("link keeps an old copy it cannot fully read", () => {
+  const t = setup();
+  t.list("xh-tabs");
+  const old = path.join(t.app, "mods/xh-tabs");
+  fs.mkdirSync(path.join(old, "locked"), { recursive: true });
+  fs.writeFileSync(path.join(old, "jsconfig.json"), "{}");
+  fs.writeFileSync(path.join(old, "locked/notes.txt"), "mine");
+  fs.chmodSync(path.join(old, "locked"), 0o000);
+  try {
+    const r = t.run("link");
+    assert.match(r.out, /skip xh-tabs/);
+    assert.ok(fs.existsSync(path.join(old, "jsconfig.json")), "old copy was cleared");
+  } finally {
+    fs.chmodSync(path.join(old, "locked"), 0o755);
+  }
+});
+
+test("link leaves a link alone when nothing in the mod is newer, so Herdr does not reload it", () => {
+  const t = setup();
+  t.list("xh-tabs");
+  t.run("link");
+  const dest = path.join(t.app, "mods/xh-tabs");
+  const later = new Date(Date.now() + 3600_000);
+  fs.lutimesSync(dest, later, later);
+  const r = t.run("link");
+  assert.equal(r.code, 0, r.out);
+  assert.equal(Math.round(fs.lstatSync(dest).mtimeMs / 1000), Math.round(later.getTime() / 1000));
+});
+
 test("link leaves an existing correct link in place", () => {
   const t = setup();
   t.list("xh-tabs");

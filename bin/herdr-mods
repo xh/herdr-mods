@@ -2,7 +2,7 @@
 # Link chosen mods from this clone into the Herdr app's mods/ folder.
 #
 #   herdr-mods link            link every mod in the list, prune links the list dropped,
-#                              and touch each link so Herdr reloads it
+#                              and touch each link whose mod changed, so Herdr reloads it
 #   herdr-mods unlink <name>   remove one link into this clone
 #   herdr-mods status          show the state of every mod in this clone
 #
@@ -60,10 +60,19 @@ points_into_clone() {
 }
 
 # True when every file under dir is one Herdr or a cache wrote.
+# Any error (a folder it cannot enter or read) counts as "no".
 leftovers_only() {
   [ -d "$1" ] && [ ! -L "$1" ] || return 1
-  [ -z "$(cd "$1" && find . ! -type d ! -name jsconfig.json ! -name '*.d.ts' ! -name .DS_Store \
-    ! -path './.cache/*' ! -path '*/__pycache__/*' | head -n 1)" ]
+  local out
+  out="$(cd "$1" && find . ! -type d ! -name jsconfig.json ! -name '*.d.ts' ! -name .DS_Store \
+    ! -path './.cache/*' ! -path '*/__pycache__/*' 2>/dev/null)" || return 1
+  [ -z "$out" ]
+}
+
+# The link's own modified time, in a form find -newermt reads. find -newer
+# would use the time of the folder the link points to. BSD stat, then GNU.
+link_time() {
+  stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$1" 2>/dev/null || stat -c '%y' "$1"
 }
 
 # place <dest> <target> <label>: make dest a link to target. Prints and
@@ -114,7 +123,11 @@ cmd_link() {
     place "$APP/mods/$name" "$CLONE/mods/$name" "$name" || { status=1; continue; }
     # Herdr does not see edits inside a linked folder. Touching the link
     # itself makes it reload the mod, so a pull then a link picks up changes.
-    touch -h "$APP/mods/$name"
+    # Only when something in the mod is newer than the link: a reload of
+    # every mod at once is slow and once left xh-tabs unable to draw.
+    if [ -n "$(find "$CLONE/mods/$name" -newermt "$(link_time "$APP/mods/$name")" 2>/dev/null | head -n 1)" ]; then
+      touch -h "$APP/mods/$name"
+    fi
     place "$SHARE/$name" "$CLONE/mods/$name" "$name (helpers)" || status=1
   done
   prune "$APP/mods"

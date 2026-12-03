@@ -20,7 +20,7 @@ printf 'xh-tabs\nxh-picker\n' >> ~/.config/herdr-app/user/herdr-mods/mods.txt
 
 `mods.txt` takes one mod name per line. `#` comments and blank lines are ignored. `link` never replaces a real folder or a link to somewhere else: it prints `skip <name>` and goes on. The one exception is an old copy that holds only app-written files (`jsconfig.json`, `*.d.ts`, `.cache/`), which is what git leaves behind when a settings repo stops tracking a copied mod. It also links each mod into `~/.local/share/herdr-mods/`, where mods find helpers they run on a machine. Set `HERDR_APP_HOME` to use another app home.
 
-Herdr does not notice edits inside a linked folder. `link` touches each link, which makes Herdr reload the mod, so run it after every pull. After you edit a mod in the clone, `touch -h ~/.config/herdr-app/mods/<name>` reloads it.
+Herdr does not notice edits inside a linked folder. `link` touches the link of each mod that changed, which makes Herdr reload it, so run it after every pull. After you edit a mod in the clone, `touch -h ~/.config/herdr-app/mods/<name>` reloads it.
 
 ## Mods
 
