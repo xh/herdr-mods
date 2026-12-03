@@ -116,8 +116,8 @@ Advice for machines without a GPU, where the CPU draws everything: large rounded
 
 | Tier | Mods | Notes |
 |---|---|---|
-| Core | `xh-tabs`, `xh-agents`, `xh-picker`, `xh-pane`, `xh-reader` + `xh-md-picker`, `review`, spaces bundle (`xh-spaces`, `xh-menu`, `xh-icon-picker`, `xh-group-picker`, `xh-space-folder`, `xh-new-menu`), `xh-servers`, `xh-worktree` | `xh-servers` needs `@xh/hoist-cli`. `xh-worktree` needs Hoist's setup-worktree and node: macOS and Linux for now |
-| Extras | `xh-oracle`, `xh-moon`, `xh-sun`, `xh-photo`, `xh-chrome` + XH theme | no portability bar; `xh-photo` is macOS only, `xh-sun` fetches the web |
+| Core | `xh-tabs`, `xh-agents`, `xh-picker`, `xh-pane`, `xh-reader` + `xh-md-picker`, `review`, spaces bundle (`xh-spaces`, `xh-menu`, `xh-icon-picker`, `xh-group-picker`, `xh-space-folder`, `xh-new-menu`), `xh-servers`, `xh-worktree`, `xh-chrome` + XH theme | Installed after the developer confirms; the example layout expects them. `xh-servers` needs `@xh/hoist-cli`. `xh-worktree` needs Hoist's setup-worktree and node: macOS and Linux for now |
+| Extras | `xh-oracle`, `xh-moon`, `xh-sun`, `xh-photo` | opt-in only, never installed by default and not in the example layout; no portability bar; `xh-photo` is macOS only, `xh-sun` fetches the web |
 
 Coupling to document in READMEs: shared keys `space.colors`, `xh.spaceIcons`, `sidebar.width`, `sidebar.collapsed`, `xh-tabs.recent`, `xh-reader.*`, `review.*`; overlays opened by name (`xh-menu` opens `xh-worktree` and `xh-icon-picker`; `xh-tabs` opens `xh-new-menu`); block id `review`; `square.js` copied into several mods.
 

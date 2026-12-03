@@ -1,0 +1,30 @@
+# Which herdr-mods to link. Copy to ~/.config/herdr-app/user/herdr-mods/mods.txt,
+# keep the lines you want, then run bin/herdr-mods link.
+# A line starting with '#' is off. Remove the '#' to turn a mod on.
+
+# Core: the example layout expects these.
+xh-tabs           # tab bar: space colors, recent tabs, Review button
+xh-picker         # go to any tab, most recent first
+xh-pane           # pane header: space color bar, remote-machine badge
+xh-spaces         # spaces sidebar: colors, icons, groups, worktrees (needs the four below)
+xh-menu           # spaces bundle: right-click menu for a space
+xh-icon-picker    # spaces bundle: pick a space's icon
+xh-group-picker   # spaces bundle: file a space under a group
+xh-space-folder   # spaces bundle: folder for a new space on another machine
+xh-new-menu       # spaces bundle: the + menu
+xh-agents         # agents tree with branches and Hoist servers
+xh-reader         # markdown reader pane with comments for agents
+xh-md-picker      # pick a repo's markdown file for xh-reader
+review            # code review panel: changed files, diffs, comments to the agent
+xh-chrome         # sidebar header: XH mark, search, collapse toggle
+
+# Core for Hoist work: they need programs (see their READMEs).
+xh-servers        # Hoist dev servers in the status bar (needs @xh/hoist-cli)
+xh-worktree       # worktree and stack dialog (needs the xh@hoist-ai plugin)
+
+# Extras: off unless you ask for them. Each needs its block added to the layout:
+# see "Layout" in its README.
+# xh-sun          # day and night bar in the sidebar
+# xh-moon         # lunar cycle bar in the sidebar
+# xh-oracle       # a small daily oracle in the sidebar
+# xh-photo        # a photo a day from a folder you pick (macOS only)

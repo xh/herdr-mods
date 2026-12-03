@@ -50,60 +50,12 @@
                     "weight": 1
                   },
                   "min": 90
-                },
-                {
-                  "id": "sun",
-                  "type": "block",
-                  "content": {
-                    "mod": "xh-sun"
-                  },
-                  "size": {
-                    "px": 28
-                  },
-                  "min": 28,
-                  "max": 28
-                },
-                {
-                  "id": "moon",
-                  "type": "block",
-                  "content": {
-                    "mod": "xh-moon"
-                  },
-                  "size": {
-                    "px": 28
-                  },
-                  "min": 28,
-                  "max": 28
-                },
-                {
-                  "id": "oracle",
-                  "type": "block",
-                  "content": {
-                    "mod": "xh-oracle"
-                  },
-                  "size": {
-                    "px": 98
-                  },
-                  "min": 98,
-                  "max": 98
                 }
               ],
               "size": {
                 "weight": 1
               },
               "min": 330
-            },
-            {
-              "id": "photo",
-              "type": "block",
-              "content": {
-                "mod": "xh-photo"
-              },
-              "size": {
-                "px": 150
-              },
-              "min": 60,
-              "max": 400
             }
           ]
         }

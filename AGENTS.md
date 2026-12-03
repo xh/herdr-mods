@@ -29,6 +29,10 @@ Open: look, layout, behavior, new mods, experiments. A heavy personal change bec
 
 Advice for machines without a GPU, where the CPU draws everything: large rounded surfaces cost the most, so keep big surfaces (pane headers, tab bars, sidebars) square or follow a setting. Keep animations few, since each one redraws the whole window. A mod with motion can offer a setting to turn it off.
 
+## Installing for a developer
+
+Ask before you install. Show the developer the core and extras lists in `README.md` and let them choose. Never install an extra they didn't pick. Then follow the README's quick start, which starts from `examples/mods.txt`.
+
 ## Editing a linked mod
 
 Herdr does not see edits inside a linked mod folder. Run `touch -h ~/.config/herdr-app/mods/<name>` to reload the mod after an edit.
