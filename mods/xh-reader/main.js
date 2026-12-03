@@ -3,15 +3,29 @@
 // Opened by xh-md-picker with pane.split {mod: "xh-reader", props: {file, on}}. When the tab
 // already has a reader, the picker hands it the file through shared OPEN_KEY instead.
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, TextView, TextareaState, ScrollHandle, Slider, SliderState, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
+import { v_flex, h_flex, TextareaState, ScrollHandle, Slider, SliderState, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { props, theme, run, exec, home, notify, agents, panes, spaces, focused, shared, setShared, readTextFile, watchFolder } from "herdr";
 import { resolveLink } from "./links.js";
 import { splitLines, makeComment, reanchor, formatMessage } from "./review/review.js";
 import { MONO, agentLabel, button, gutter, commentBox, commentCard, reviewPanel, targetList } from "./review/review-ui.js";
+// XH: md/ is a verbatim copy of the review mod's renderer (markdown.js, mdmodel.js, highlight.js, vendor/marked).
+import { MarkdownView } from "./md/markdown.js";
+import { parse } from "./md/mdmodel.js";
 
 const MAX = 1000000;
 // Proportional body text, so inline code and code blocks (monospace) stand out. Geist ships with Herdr.
 const BODY_FONT = "Geist";
+const BODY_SIZE = 15;
+// MarkdownView pads its content 24px left and right, inside the reader's own 8px.
+const MD_PAD = 64;
+// A highlighted code-block token, colored like the review panel's.
+const codeToken = (tk, t) => {
+  const el = div().flex_none().child(tk.text);
+  if (tk.kind === "comment") return el.text_color(t.dim).italic();
+  if (tk.kind === "heading") return el.text_color(t.ansi4).font_weight(700);
+  const color = { string: t.ansi2, number: t.ansi3, keyword: t.ansi5, key: t.ansi4 }[tk.kind];
+  return color ? el.text_color(color) : el;
+};
 const MODE_KEY = "xh-reader.mode";
 const STORE_KEY = "xh-reader.comments";
 const TAB_KEY = "xh-reader.tab";
@@ -46,7 +60,11 @@ const basename = (p) => p.slice(p.lastIndexOf("/") + 1);
 export default class Reader extends View {
   init(_props, cx) {
     this.on = props()?.on ?? null;
-    this.cache = new Map(); // file -> {text, lines}: switching docs shows the last text at once
+    this.cache = new Map(); // file -> {text, lines, tokens}: switching docs shows the last text at once
+    // Rendered markdown is a child view, so this reader's frequent renders don't rebuild it.
+    // Its props change outside render only (syncMd): a render can't update a child.
+    this.mdWidth = null;
+    this.mdView = cx.new(MarkdownView, {});
     this.restoreDocs(props()?.file ?? null);
     this.comments = this.restore();
     this.mark = null;       // {file, anchor, start, end}: lines picked for a new comment
@@ -88,9 +106,11 @@ export default class Reader extends View {
     this.publishTitle();
     this.text = cached?.text ?? null;
     this.lines = cached?.lines ?? [];
+    this.tokens = cached?.tokens ?? null;
     this.error = file ? null : "No file given.";
     this.token = {};
     if (this.mark && this.mark.file !== file) this.resetBox();
+    this.syncMd();
     if (!file) return;
     this.load(cx);
     if (!this.on) this.watch(cx);
@@ -107,12 +127,21 @@ export default class Reader extends View {
         else if (text.length > MAX) text = text.slice(0, MAX) + "\n\n*File cut at 1,000,000 characters.*";
       } catch (e) { error = `Cannot read ${file}: ${e}`; }
       if (token !== this.token) return;
-      if (text === this.text && error === this.error) return;
+      if (text === this.text && error === this.error && (error || this.tokens)) return;
       this.text = error ? null : text;
       this.lines = error ? [] : splitLines(text);
       this.error = error;
       if (error) this.cache.delete(file);
-      else this.cache.set(file, { text: this.text, lines: this.lines });
+      else this.cache.set(file, { text: this.text, lines: this.lines, tokens: null });
+      // Parse after a break: a long doc takes a while, and one long run gets the task killed.
+      this.tokens = null;
+      if (!error) {
+        await new Promise((done) => cx.timer.after(0, done));
+        if (token !== this.token) return;
+        this.tokens = parse(text);
+        this.cache.set(file, { text: this.text, lines: this.lines, tokens: this.tokens });
+      }
+      this.syncMd();
       if (!error) {
         this.reanchorFile(file, this.lines);
         this.reanchorMark(file, this.lines);
@@ -177,6 +206,14 @@ export default class Reader extends View {
     this.mode = mode;
     setShared(MODE_KEY, mode);
     this.saveDocs();
+  }
+
+  // Hands the current doc's parsed markdown and the measured width to the markdown view.
+  syncMd() {
+    const md = { tokens: this.tokens, width: Math.max(200, (this.mdWidth ?? 760) - MD_PAD), fontSize: BODY_SIZE, textFont: BODY_FONT };
+    if (this.mdSent && Object.keys(md).every((k) => this.mdSent[k] === md[k])) return;
+    this.mdSent = md;
+    this.mdView.set_props({ ...md, token: (tk) => codeToken(tk, theme()), onLink: (href, cx) => this.follow(href, cx) });
   }
 
   // ---- Docs (the reader's own tabs) ----
@@ -544,8 +581,8 @@ export default class Reader extends View {
     cx.timer.after(30, (cx) => { this.scroll.scroll_to_item(Math.max(0, idx - 2)); cx.notify(); });
   }
 
-  // XH: the doc's raw markdown, or in Source mode the marked lines. Rendered text can be
-  // drag-selected, but a mod can't read that selection, so this is the sure way to copy.
+  // XH: the doc's raw markdown, or in Source mode the marked lines. Rendered text can't be
+  // selected (MarkdownView draws plain elements), so this is the way to copy.
   markedLines() {
     const m = this.mark;
     return this.mode === "source" && m && m.file === this.file ? this.lines.slice(m.start - 1, m.end).join("\n") : null;
@@ -750,8 +787,9 @@ export default class Reader extends View {
     } else {
       const { fit, px } = this.shownWidth();
       body = div().id(`rd-scroll-${this.file}`).flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.doc.mdScroll)
-        .child(v_flex().w_full().when(!fit, (el) => el.max_w(px)).mx_auto().px(32).py(24).font_family(BODY_FONT).text_size(15)
-          .child(TextView.markdown(`md-${this.file}`, this.text).selectable(true).on_link_click((url, cx) => this.follow(url, cx))));
+        .child(v_flex().id("rd-md").w_full().when(!fit, (el) => el.max_w(px)).mx_auto().px(8).py(8)
+          .on_size_change((size, cx) => { this.mdWidth = size.width; this.syncMd(); })
+          .child(this.mdView));
     }
     return v_flex().id("reader").size_full().min_h(0).bg(t.background).text_color(t.foreground)
       .child(this.header(t))
