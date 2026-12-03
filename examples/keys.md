@@ -10,4 +10,4 @@ Mods never edit `keys.json`: editing it freezes Herdr's default keys. Add the on
 | `cmd-r` | `{ "command": "layout.toggle", "args": { "id": "review" } }` | `review` |
 | `cmd-shift-r` | `"review.send"` | `review` |
 
-On Linux, use `ctrl` or `super` in place of `cmd`.
+On Linux, use `ctrl` or `super` in place of `cmd`. On Windows, use `ctrl`.

@@ -37,6 +37,31 @@ To update later: `git -C ~/dev/herdr-mods pull --ff-only && ~/dev/herdr-mods/bin
 
 To pick fewer mods, see the table under Mods. Then drop the blocks of skipped mods from the layout (see `examples/README.md`). Keep the spaces bundle together.
 
+## Windows app with a remote core
+
+What we expect a Windows desktop with a Linux dev workspace needs. None of this has been run yet: it comes from a code audit, so treat the first install as a test and report what breaks. `docs/design.md` has the platform facts.
+
+- **Where things run:** the app, its mods and the app home (`%USERPROFILE%\.config\herdr-app`) are on Windows. Terminals, git and agents run on the Linux workspace. The workspace has no app home, and no mod folders.
+- **Install by copy.** Windows links need extra rights, so copy mod folders into `%USERPROFILE%\.config\herdr-app\mods\`. A downstream repo that vendors this one as a submodule can do the copy in its deploy step. By hand, from a clone on Windows, in PowerShell:
+  ```powershell
+  $app = "$env:USERPROFILE\.config\herdr-app"
+  foreach ($m in "xh-tabs","xh-picker","xh-pane") {   # your list
+    robocopy "mods\$m" "$app\mods\$m" /MIR /XF jsconfig.json *.d.ts /XD .cache /NFL /NDL /NJH /NJS
+  }
+  ```
+  `/MIR` also removes files a mod dropped. Run it again to update. Never copy into or over `user\`.
+- **Which mods:** everything marked Windows* in the table. Skip `xh-photo` (macOS only) and `xh-servers` (it runs servers on the app's own machine). `xh-worktree` is unchecked there. It needs its helpers, `zsh`, `node` 22.7 or later, `claude` with the `xh@hoist-ai` plugin, `hc` and `herdr-app` on the workspace. Without them it falls back to a plain `git worktree add`. To place the helpers, clone this repo on the workspace and copy `mods/xh-worktree/xh-worktree`, `xh-stack.mjs` and `stack-model.js` to `~/.local/share/herdr-mods/xh-worktree/` there.
+- **Spaces:** work in spaces on the workspace. A local Windows space has git but no `sh` or `env`, so `review`, `xh-md-picker`'s path mode and `xh-reader`'s clicked paths fail there.
+- **Programs on Windows:** `review` and `xh-reader` send comments through `hc`, so `hc` must be on the Windows `PATH`. Web links in `xh-reader` do nothing off macOS.
+- **Layout:** copy `examples/layouts/xh.json`, `xh.svg` and `themes/xh.json` as in the quick start. Remove the `xh-photo` and `xh-servers` blocks from the layout. The layout uses the Geist Mono and GeistMono Nerd Font Mono fonts: without them Herdr falls back to a default font. `xh-tabs` draws Windows-style window buttons.
+- **Keys:** add them by hand from `examples/keys.md`, with `ctrl` in place of `cmd`.
+- **Locked-down desktops:**
+  - No GPU: the layout's panes are already square, which is cheapest to draw.
+  - TLS interception can break `xh-sun`'s location lookup: set `user\xh-sun\location.json` instead.
+  - Only Windows PowerShell 5.1, and no unsigned `.ps1` files: the mods run PowerShell inline and need neither.
+  - The workspace's core can be older than the app's. Report a remote call that fails.
+- **Verify:** `herdr-app status` shows `"errors": []` and `herdr-app shot` saves a picture, if the `herdr-app` command works on that desktop. Otherwise check the window by eye: tab bar, sidebar, agents list and status bar all draw.
+
 ## Install
 
 - **Link (macOS, Linux):** clone the repo, list the mods you want, and `bin/herdr-mods link` links each into `~/.config/herdr-app/mods/`.
