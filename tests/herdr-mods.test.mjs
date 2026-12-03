@@ -50,6 +50,18 @@ test("link creates links for listed mods", () => {
   assert.equal(t.linkOf(path.join(t.app, "mods/xh-picker")), null);
 });
 
+test("link touches each kept link, so Herdr reloads the mod after a pull", () => {
+  const t = setup();
+  t.list("xh-tabs");
+  t.run("link");
+  const dest = path.join(t.app, "mods/xh-tabs");
+  const old = new Date("2020-01-01T00:00:00Z");
+  fs.lutimesSync(dest, old, old);
+  const r = t.run("link");
+  assert.equal(r.code, 0, r.out);
+  assert.ok(fs.lstatSync(dest).mtimeMs > old.getTime() + 1000, "link mtime did not move");
+});
+
 test("link leaves an existing correct link in place", () => {
   const t = setup();
   t.list("xh-tabs");

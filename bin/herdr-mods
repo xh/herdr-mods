@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Link chosen mods from this clone into the Herdr app's mods/ folder.
 #
-#   herdr-mods link            link every mod in the list, prune links the list dropped
+#   herdr-mods link            link every mod in the list, prune links the list dropped,
+#                              and touch each link so Herdr reloads it
 #   herdr-mods unlink <name>   remove one link into this clone
 #   herdr-mods status          show the state of every mod in this clone
 #
@@ -98,6 +99,9 @@ cmd_link() {
       continue
     fi
     place "$APP/mods/$name" "$CLONE/mods/$name" "$name" || { status=1; continue; }
+    # Herdr does not see edits inside a linked folder. Touching the link
+    # itself makes it reload the mod, so a pull then a link picks up changes.
+    touch -h "$APP/mods/$name"
     place "$SHARE/$name" "$CLONE/mods/$name" "$name (helpers)" || status=1
   done
   prune "$APP/mods"

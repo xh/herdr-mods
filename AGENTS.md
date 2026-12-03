@@ -13,6 +13,7 @@ Herdr's own `AGENTS.md` and `.d.ts` files in the app home (`~/.config/herdr-app`
 - A remote `exec` gets a bare `PATH`. Call system tools (git, sh, python3) or absolute paths, or set `PATH` yourself.
 - Local commands on Windows run inline (`powershell.exe -NoProfile -EncodedCommand`), never a `.ps1` file. Target Windows PowerShell 5.1 and keep the code ASCII.
 - A helper a mod runs on another machine lives in `~/.local/share/herdr-mods/<mod>/` there by default. `bin/herdr-mods link` fills that folder; a downstream installer can too. The folder and the interpreter (for example `node`) can be set in `user/<mod>/`.
+- Read files inside a mod folder with `readTextFile` or `image()`, not `fs/promises`. `fs` refuses a path that runs through a linked mod folder. It works in `user/`.
 - A missing program or a failed command never breaks a mod. It shows a quiet message or hides the feature.
 - Each mod has a README: what it does, what it needs (other mods, shared keys, layout block ids, programs), where it works (macOS, Linux, Windows app with remote core), how it goes in a layout (a drop-in for a shipped mod with the same block and props, or the block it needs), and the Herdr version it was last checked on.
 - Mods don't ship `keys.json` changes. Editing `keys.json` freezes Herdr's default keys, so READMEs suggest keys to add by hand.
@@ -27,6 +28,10 @@ Open: look, layout, behavior, new mods, experiments. A heavy personal change bec
 ## Machines without a GPU
 
 Advice for machines without a GPU, where the CPU draws everything: large rounded surfaces cost the most, so keep big surfaces (pane headers, tab bars, sidebars) square or follow a setting. Keep animations few, since each one redraws the whole window. A mod with motion can offer a setting to turn it off.
+
+## Editing a linked mod
+
+Herdr does not see edits inside a linked mod folder. Run `touch -h ~/.config/herdr-app/mods/<name>` to reload the mod after an edit.
 
 ## Before a commit
 
