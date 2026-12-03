@@ -62,6 +62,26 @@ test("link touches each kept link, so Herdr reloads the mod after a pull", () =>
   assert.ok(fs.lstatSync(dest).mtimeMs > old.getTime() + 1000, "link mtime did not move");
 });
 
+test("link replaces an old copy that holds only app-written files", () => {
+  const t = setup();
+  t.list("xh-tabs", "xh-picker");
+  const old = path.join(t.app, "mods/xh-tabs");
+  fs.mkdirSync(path.join(old, ".cache"), { recursive: true });
+  fs.writeFileSync(path.join(old, "jsconfig.json"), "{}");
+  fs.writeFileSync(path.join(old, "herdr.d.ts"), "");
+  fs.writeFileSync(path.join(old, ".cache/photo.jpg"), "x");
+  const kept = path.join(t.app, "mods/xh-picker");
+  fs.mkdirSync(kept);
+  fs.writeFileSync(path.join(kept, "jsconfig.json"), "{}");
+  fs.writeFileSync(path.join(kept, "main.js"), "// mine");
+  const r = t.run("link");
+  assert.equal(t.linkOf(old), path.join(t.clone, "mods/xh-tabs"), r.out);
+  assert.equal(t.linkOf(kept), null);
+  assert.ok(fs.existsSync(path.join(kept, "main.js")));
+  assert.match(r.out, /skip xh-picker/);
+  assert.equal(r.code, 1);
+});
+
 test("link leaves an existing correct link in place", () => {
   const t = setup();
   t.list("xh-tabs");
@@ -163,6 +183,7 @@ test("status lists every mod in the clone with its state", () => {
   const t = setup(["xh-a", "xh-b", "xh-c", "xh-d"]);
   t.list("xh-a", "xh-b", "xh-c");
   fs.mkdirSync(path.join(t.app, "mods/xh-c"));
+  fs.writeFileSync(path.join(t.app, "mods/xh-c/main.js"), "mine");
   t.run("link");
   fs.unlinkSync(path.join(t.app, "mods/xh-b"));
   const r = t.run("status");

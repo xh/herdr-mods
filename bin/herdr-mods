@@ -11,7 +11,10 @@
 # else ~/.config/herdr-app. Linked mods also get a link in
 # ~/.local/share/herdr-mods/, where mods find helpers they run on a machine.
 #
-# Never deletes or replaces a real folder, or a link that points elsewhere.
+# Never deletes or replaces a real folder, or a link that points elsewhere. The one
+# exception is an old copy that holds only files this repo's .gitignore drops
+# (jsconfig.json, *.d.ts, .DS_Store, .cache/, __pycache__/): what git leaves
+# behind when a settings repo stops tracking a copied mod.
 # Bash 3.2 compatible (macOS).
 
 set -u
@@ -56,6 +59,13 @@ points_into_clone() {
   esac
 }
 
+# True when every file under dir is one Herdr or a cache wrote.
+leftovers_only() {
+  [ -d "$1" ] && [ ! -L "$1" ] || return 1
+  [ -z "$(cd "$1" && find . ! -type d ! -name jsconfig.json ! -name '*.d.ts' ! -name .DS_Store \
+    ! -path './.cache/*' ! -path '*/__pycache__/*' | head -n 1)" ]
+}
+
 # place <dest> <target> <label>: make dest a link to target. Prints and
 # returns 1 when something else is in the way.
 place() {
@@ -65,6 +75,9 @@ place() {
     [ "$t" = "$target" ] && return 0
     echo "skip $label: $dest links to $t"
     return 1
+  fi
+  if leftovers_only "$dest"; then
+    rm -rf "$dest" && echo "cleared $label: the old copy held only app-written files"
   fi
   if [ -e "$dest" ]; then
     echo "skip $label: $dest is a real folder or file"
