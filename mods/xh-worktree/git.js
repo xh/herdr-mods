@@ -1,4 +1,5 @@
 import { exec, panes, run } from "herdr";
+import { upServers, xhServerWhy } from "./hoist.js";
 
 export const STATUS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"];
 
@@ -53,6 +54,24 @@ export function spaceOf(path, all, on, spaceList, paneList) {
     if (!at || !inside(at, path)) return false;
     return !all.some((c) => c.path !== path && c.path.length > path.length && inside(at, c.path));
   })());
+}
+
+// XH: @xh/hoist-cli's xh-server, through a login shell so nvm's node is on PATH (here and remote).
+function xhServer(args, on, timeout) {
+  return exec("zsh", ["-ilc", 'exec "$@"', "zsh", "xh-server", ...args], { on, timeout });
+}
+
+// The Hoist dev servers up in checkout `top`: ["rsbuild", "grails"], [] when none or when it is
+// no Hoist app, null when xh-server can't tell (not installed there).
+export async function devServers(top, on) {
+  const app = await exec("test", ["-f", `${top}/build.gradle`, "-a", "-f", `${top}/client-app/package.json`], { on }).catch(() => ({ code: 1 }));
+  if (app.code !== 0) return [];
+  try {
+    const r = await xhServer(["status", "--json", "--dir", top], on, 30_000);
+    return r.code === 0 ? upServers(r.stdout, top) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function git(cwd, args, on, timeout) {
@@ -114,6 +133,7 @@ export async function lostCommits(main, branch, on) {
 
 // Removes checkout `top`, closing its space first. `st` holds what the user was
 // already warned about (dirty, unpushed, branchLost) and their deleteBranch choice.
+// It stops the checkout's Hoist dev servers before the remove, and sets `st.servers` to them.
 // It sets `st.removed` once the worktree is gone, even if the branch delete then fails.
 export async function removeCheckout({ main, top, branch, space, on }, st) {
   const status = await git(top, STATUS, on);
@@ -129,6 +149,13 @@ export async function removeCheckout({ main, top, branch, space, on }, st) {
   st.unpushed = [...new Set([...st.unpushed, ...unpushed])];
   st.branchLost ||= lost;
   if (changed) return "It changed since this opened. Try again to remove it anyway.";
+  // XH: xh-server runs dev servers detached, so they outlive the space and its agents. Stop them
+  // first, or they keep their ports and run on from a deleted folder.
+  st.servers = (await devServers(top, on)) ?? [];
+  if (st.servers.length) {
+    const stop = await xhServer(["stop", "--dir", top], on, 90_000).catch((e) => ({ code: 1, stderr: String(e) }));
+    if (stop.code !== 0) return `Couldn't stop its dev servers: ${xhServerWhy(stop)}`;
+  }
   // Terminals first: a shell sitting in the folder keeps it busy on Windows.
   if (space) run("space.close", { id: space.id, confirmed: true });
   const force = st.dirty || mods.length > 0;

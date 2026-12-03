@@ -229,6 +229,27 @@ test("an app worktree builds against the stack's library worktrees", () => {
   assert.match(r.stdout, /toolbox builds against hoist-react/);
 });
 
+test("a library worktree builds against the stack's worktree of a library it uses", () => {
+  put("chat-kit2", "package.json", JSON.stringify({ name: "@xh/hoist-chat-kit", peerDependencies: { "@xh/hoist": "*" } }));
+  // The user is made first, then the library: pairing works in both directions.
+  const spec = { stack: "s", brief: "", open: [], members: [member("chat-kit2", true), member("hoist-react"), member("hoist-core")] };
+  const r = run(spec, { FAKE_WT_ROOT: wt });
+  assert.equal(r.status, 0, r.stderr);
+  // hoist-core pairs with apps only.
+  assert.deepEqual(r.co, [["set", "@xh/hoist", join(wt, "hoist-react", "s"), "--dir", join(wt, "chat-kit2", "s")]]);
+  assert.match(r.stdout, /chat-kit2 builds against hoist-react/);
+});
+
+test("join pairs the new members and tells the lead which pairs it set", () => {
+  const spec = { ...joinSpec(), members: [member("toolbox"), member("hoist-react")] };
+  const r = run(spec, { FAKE_WT_ROOT: wt });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.co.length, 1);
+  const note = r.hc.find((c) => c[0] === "send")[2];
+  assert.match(note, /Already paired: toolbox builds against hoist-react\./);
+  assert.match(note, /xh-checkouts set/);
+});
+
 test("a failed checkouts set warns and keeps the tab", () => {
   const spec = { stack: "s", brief: "", open: [], members: [member("toolbox", true), member("hoist-react")] };
   const r = run(spec, { FAKE_WT_ROOT: wt, FAKE_CO_FAIL: "@xh/hoist", HC_TERMINAL_ID: "t99" });

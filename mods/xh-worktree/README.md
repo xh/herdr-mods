@@ -9,7 +9,7 @@ A worktree dialog, cloned from Herdr's `worktree` mod. One list opens a checkout
 - Mods: none required. `xh-menu`, `xh-new-menu` and `xh-spaces` open it. Herdr's shipped `workspace-chrome` for icons.
 - Shared keys: reads `xh.spaceRepos` (from `xh-spaces`) and `xh-tabs.recent`. Writes `xh-worktree.claude`. The overlay name `xh-worktree` and its props (`space`, `action`, `folder`, `branch`, `name`, `tick`, `teardown`) are public API.
 - Block ids: none.
-- Programs, on the space's machine: `git`, `zsh` and `node` 22.7 or later on its login shell's `PATH`, Hoist's setup-worktree script (the `xh@hoist-ai` Claude Code plugin, user scope), `claude`, `hc` and `herdr-app`. `sh` and `test` for remote checks.
+- Programs, on the space's machine: `git`, `zsh` and `node` 22.7 or later on its login shell's `PATH`, Hoist's setup-worktree script (the `xh@hoist-ai` Claude Code plugin, user scope), `claude`, `hc` and `herdr-app`. Optional: `xh-server` from `@xh/hoist-cli`, so deleting a Hoist app worktree stops its dev servers first. `sh` and `test` for remote checks.
 - Helpers: `xh-worktree` (bash) and `xh-stack.mjs` (node) in this folder. On another machine they must sit in `~/.local/share/herdr-mods/xh-worktree/` there: clone this repo on that machine and run `bin/herdr-mods link` with `xh-worktree` listed, or copy the two files (and `stack-model.js`) there. Without them, the dialog falls back to a plain `git worktree add`.
 
 ## Works on

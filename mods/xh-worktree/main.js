@@ -11,7 +11,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, exec, hc, home, appHome, shared, setShared, readTextFile } from "herdr";
-import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout } from "./git.js";
+import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout, devServers } from "./git.js";
+import { serversNote } from "./hoist.js";
 import { parse, readRefs, pickRows } from "./rows.js";
 import { StackState } from "./stack.js";
 import { helperDir, parseConfig, CONFIG } from "./paths.js";
@@ -69,6 +70,7 @@ export default class Worktree extends View {
     this.branch = null; // remove: the worktree's branch
     this.deleteBranch = false; // remove: also delete that branch
     this.branchLost = false; // remove: deleting it loses commits
+    this.servers = []; // remove: its Hoist dev servers that are up, which stop first
     cx.spawn(async (cx) => {
       try {
         this.config = parseConfig(await readTextFile(`${appHome()}/${CONFIG}`).catch(() => null));
@@ -90,6 +92,7 @@ export default class Worktree extends View {
           const b = await git(repo.top, ["symbolic-ref", "--quiet", "--short", "HEAD"], this.on);
           this.branch = b.ok ? b.out : null; // null: detached, nothing to delete
           if (this.branch) this.branchLost = await lostCommits(repo.main, this.branch, this.on);
+          this.servers = (await devServers(repo.top, this.on)) ?? [];
         }
         if (repo && this.picking) await this.load(repo);
         this.repo = repo;
@@ -269,7 +272,7 @@ export default class Worktree extends View {
   // XH: a row's delete button. Shows a confirm under the row once the risks are known.
   askDelete(c, cx) {
     if (this.busy) return;
-    const st = { path: c.path, branch: c.branch, ready: false, dirty: false, unpushed: [], branchLost: false, deleteBranch: false, error: "" };
+    const st = { path: c.path, branch: c.branch, ready: false, dirty: false, unpushed: [], branchLost: false, servers: [], deleteBranch: false, error: "" };
     this.confirm = st;
     this.error = "";
     cx.notify();
@@ -280,6 +283,7 @@ export default class Worktree extends View {
         st.dirty = status.out !== "";
         st.unpushed = (await submodules(c.path, this.on)).unpushed;
         if (c.branch) st.branchLost = await lostCommits(this.repo.main, c.branch, this.on);
+        st.servers = (await devServers(c.path, this.on)) ?? [];
         st.ready = true;
       } catch (error) { st.error = String(error); }
       cx.notify();
@@ -542,6 +546,7 @@ export default class Worktree extends View {
       .when(!st.ready && !st.error, (el) => el.child(div().text_color(t.muted).child("Checking…")))
       .when(st.dirty, (el) => el.child(warn("It has uncommitted changes: they will be lost.")))
       .when(st.unpushed.length > 0, (el) => el.child(warn(`Submodule ${st.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`)))
+      .when(st.servers.length > 0, (el) => el.child(div().text_color(t.muted).child(serversNote(st.servers))))
       .when(st.ready && Boolean(st.branch), (el) =>
         el.child(
           this.checkbox("wt-del-branch", st.deleteBranch, `Also delete branch ${st.branch}`, t, () => {
@@ -621,6 +626,7 @@ export default class Worktree extends View {
       .child(div().text_color(t.muted).child(detail))
       .when(remove && this.dirty, (el) => el.child(div().text_color(t.blocked).child("It has uncommitted changes: they will be lost.")))
       .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`)))
+      .when(remove && this.servers.length > 0, (el) => el.child(div().text_color(t.muted).child(serversNote(this.servers))))
       .when(remove && !blocked && Boolean(this.branch), (el) =>
         el.child(
           this.checkbox("delete-branch", this.deleteBranch, `Also delete branch ${this.branch}`, t, () => {

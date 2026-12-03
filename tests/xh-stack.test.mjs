@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   repoRows, memberStatus, memberArgs, tick, setLead, sessionName, stackKey,
-  helperMessage, leadMessage, stackMembers, joinMessage, onMachine, memberLead, leadless, untagged, withMembers, bareAddress, teardownTargets,
+  helperMessage, leadMessage, stackMembers, joinMessage, onMachine, memberLead, leadless, untagged, withMembers, bareAddress, teardownTargets, checkoutId, CHECKOUTS_LINE,
 } from "../mods/xh-worktree/stack-model.js";
 
 test("repoRows orders recent repos first and prefers the main checkout space", () => {
@@ -303,4 +303,46 @@ test("teardownTargets ignores other branches and detached checkouts", () => {
 test("teardownTargets of an empty list is empty", () => {
   assert.deepEqual(teardownTargets([], "fix"), []);
   assert.deepEqual(teardownTargets(undefined, "fix"), []);
+});
+
+const app = { repo: "toolbox", app: true, gradle: true, name: null, uses: ["@xh/hoist", "@xh/hoist-chat-kit"] };
+const react = { repo: "hoist-react", app: false, gradle: false, name: "@xh/hoist", uses: ["@xh/hoist-dev-utils"] };
+const core = { repo: "hoist-core", app: false, gradle: true, name: null, uses: [] };
+const chat = { repo: "hoist-chat-kit", app: false, gradle: false, name: "@xh/hoist-chat-kit", uses: ["@xh/hoist"] };
+
+test("checkoutId pairs a user with a package it uses", () => {
+  assert.equal(checkoutId(app, react), "@xh/hoist");
+  assert.equal(checkoutId(app, chat), "@xh/hoist-chat-kit");
+  assert.equal(checkoutId(chat, react), "@xh/hoist");
+});
+
+test("checkoutId pairs hoist-core with apps only", () => {
+  assert.equal(checkoutId(app, core), "hoist-core");
+  assert.equal(checkoutId(chat, core), null);
+});
+
+test("checkoutId never pairs against an app, itself or an unused package", () => {
+  assert.equal(checkoutId(react, app), null);
+  assert.equal(checkoutId(react, chat), null);
+  assert.equal(checkoutId(react, react), null);
+  assert.equal(checkoutId(app, { repo: "other", app: false, gradle: true, name: null, uses: [] }), null);
+});
+
+test("every first message mentions pairs and servers", () => {
+  const h = helperMessage({ stack: "s", repo: "b", lead: { name: "s-a", repo: "a" } });
+  const l = leadMessage({ stack: "s", repo: "a", helpers, brief: "go" });
+  for (const m of [h, l]) assert.ok(m.includes(CHECKOUTS_LINE));
+  assert.ok(l.endsWith("go"));
+  assert.ok(!CHECKOUTS_LINE.includes("`") && !CHECKOUTS_LINE.includes("\u2014"));
+});
+
+test("joinMessage asks the lead to pair, and lists pairs already set", () => {
+  const h = [{ name: "s-b", repo: "b", path: "/w/b/s", address: "t9" }];
+  const plain = joinMessage({ stack: "s", helpers: h });
+  assert.match(plain, /xh-checkouts set/);
+  assert.match(plain, /xh-server restart/);
+  assert.ok(!plain.includes("Already paired"));
+  const paired = joinMessage({ stack: "s", helpers: h, paired: [{ user: "toolbox", lib: "b" }] });
+  assert.match(paired, /Already paired: toolbox builds against b\./);
+  assert.ok(!paired.includes("\u2014"));
 });

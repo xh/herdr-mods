@@ -70,6 +70,22 @@ export function stackKey({ name, base, ticked, lead, join }) {
   return JSON.stringify(key);
 }
 
+// The checkout id `user` sets to build against `lib`'s worktree, or null. Each side is
+// { repo, app, gradle, name, uses }: app (build.gradle + client-app), gradle (a build.gradle),
+// name (its npm package, for a library), uses (the package names its package.json lists).
+// hoist-core pairs with apps only: only an app's settings.gradle reads the checkouts file. Any
+// app or library pairs with an npm library it uses, as hoist-chat-kit does with hoist-react.
+export function checkoutId(user, lib) {
+  if (!user || !lib || user.repo === lib.repo || lib.app) return null;
+  if (lib.repo === "hoist-core") return user.app ? "hoist-core" : null;
+  if (lib.gradle || !lib.name || lib.name === user.name) return null;
+  return user.uses?.includes(lib.name) ? lib.name : null;
+}
+
+// XH: one line in every first message, so each agent knows the pairs and the servers exist.
+export const CHECKOUTS_LINE =
+  "Where a worktree in this stack uses another one's package, it builds against that worktree. Run xh-checkouts show in a worktree to see its pairs. Each app worktree runs its own dev servers with xh-server.";
+
 // `lead.address`, when known, is the lead's hc terminal.
 export function helperMessage({ stack, repo, lead }) {
   const at = lead.address ? `, hc terminal ${lead.address}` : "";
@@ -79,6 +95,7 @@ export function helperMessage({ stack, repo, lead }) {
     "The user talks mainly to the coordinator.",
     "Stand by. Do what the coordinator asks.",
     "Report back to it when you are done or stuck.",
+    CHECKOUTS_LINE,
   ].join(" ");
 }
 
@@ -93,6 +110,7 @@ export function leadMessage({ stack, repo, helpers, brief }) {
       "",
       "Send a helper a task by its session name, or with hc send and its hc terminal. Helpers report back to you."
     );
+    lines.push("", CHECKOUTS_LINE);
   } else {
     lines.push("", "This stack has no helpers. You work alone.");
   }
@@ -130,10 +148,17 @@ export function stackMembers(terminalList, name, repoNames) {
 }
 
 // Note sent to the lead when helpers join a running stack.
-export function joinMessage({ stack, helpers }) {
+// `paired` lists the pairs the driver set among the new helpers: [{ user, lib }] repo names.
+export function joinMessage({ stack, helpers, paired = [] }) {
   const lines = [`More helpers joined stack ${stack}. They stand by for you, the lead.`, ""];
   for (const h of helpers) lines.push(`- ${h.name} (repo ${h.repo}, worktree ${h.path}, hc terminal ${h.address})`);
-  lines.push("", "Send a helper a task by its session name, or with hc send and its hc terminal. Helpers report back to you.");
+  lines.push(
+    "",
+    "Send a helper a task by its session name, or with hc send and its hc terminal. Helpers report back to you.",
+    "",
+    ...(paired.length ? [`Already paired: ${paired.map((p) => `${p.user} builds against ${p.lib}`).join(", ")}.`] : []),
+    "Pair the new worktrees with the rest of the stack. Where a worktree here, app or library, uses another one's package, run xh-checkouts set <package> <that worktree> --dir <the worktree that uses it>. hoist-core pairs with apps only. Then restart the app's servers if they run, with xh-server restart --dir <app worktree>. Do it yourself or ask the helper in that worktree."
+  );
   return lines.join("\n");
 }
 

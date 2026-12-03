@@ -12,14 +12,16 @@
 // to report to join.lead, which gets one note listing them. If the note cannot be sent, it is printed.
 // Runs the xh-worktree helper beside this file per member (XH_WORKTREE_BIN overrides the path, for tests).
 // XH_HC_BIN overrides the hc path (for tests).
-// A Hoist app worktree is set to build against the run's library worktrees (hoist-react, hoist-core,
-// companion packages) with @xh/hoist-cli's xh-checkouts. XH_CHECKOUTS_BIN overrides it (for tests).
+// Each worktree is set to build against the run's worktrees of the packages it uses, with
+// @xh/hoist-cli's xh-checkouts: an app against hoist-react, hoist-core and companion packages, a
+// library such as hoist-chat-kit against hoist-react. A join pairs the new members with each
+// other, and its note asks the lead to pair them with the rest. XH_CHECKOUTS_BIN overrides it (for tests).
 // Run from a login shell (zsh -ilc) so node and the tools xh-worktree needs are on PATH.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sessionName, helperMessage, leadMessage, joinMessage, bareAddress } from "./stack-model.js";
+import { sessionName, helperMessage, leadMessage, joinMessage, bareAddress, checkoutId } from "./stack-model.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const bin = process.env.XH_WORKTREE_BIN || join(here, "xh-worktree");
@@ -29,18 +31,12 @@ const checkoutsBin = process.env.XH_CHECKOUTS_BIN || "xh-checkouts";
 const readJson = (path) => {
   try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; }
 };
-const isApp = (dir) => existsSync(join(dir, "build.gradle")) && existsSync(join(dir, "client-app", "package.json"));
-// The checkout id a library worktree stands for: hoist-core, or its npm package name.
-function libId(repo, dir) {
-  if (repo === "hoist-core") return "hoist-core";
-  if (existsSync(join(dir, "build.gradle"))) return null;
-  return readJson(join(dir, "package.json"))?.name ?? null;
-}
-// Only packages the app's client uses: a stack can hold repos the app never builds.
-function uses(app, id) {
-  if (id === "hoist-core") return true;
-  const pkg = readJson(join(app, "client-app", "package.json")) ?? {};
-  return [pkg.dependencies, pkg.devDependencies].some((d) => d && id in d);
+// What a worktree offers and uses, for checkoutId (stack-model.js).
+function describe(repo, dir) {
+  const app = existsSync(join(dir, "build.gradle")) && existsSync(join(dir, "client-app", "package.json"));
+  const pkg = readJson(join(dir, app ? "client-app" : "", "package.json")) ?? {};
+  const uses = [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies].flatMap((d) => Object.keys(d ?? {}));
+  return { repo, path: dir, app, gradle: existsSync(join(dir, "build.gradle")), name: app ? null : (pkg.name ?? null), uses };
 }
 
 // Run xh-checkouts set. Resolves with its exit code and last stderr line.
@@ -101,6 +97,7 @@ async function main() {
     : lead && { name: sessionName(stack, lead.repo), repo: lead.repo };
   const helpers = [];
   const made = [];
+  const paired = [];
   let warned = false;
 
   // Tag the running stack's untagged members. Labels only: they are not briefed again.
@@ -141,24 +138,28 @@ async function main() {
     }
     if (!m.lead) helpers.push({ name, repo: m.repo, path, address: addr });
 
-    // Pair the new worktree with each made before it: an app builds against the libraries.
-    const now = { repo: m.repo, path };
+    // Pair the new worktree with each made before it, both ways: an app or a library builds
+    // against the stack's worktree of each package it uses.
+    const now = describe(m.repo, path);
     for (const other of made) {
-      const [app, lib] = isApp(path) ? [now, other] : isApp(other.path) ? [other, now] : [];
-      const id = lib && libId(lib.repo, lib.path);
-      if (!id || !uses(app.path, id)) continue;
-      const r = await setCheckout(app.path, id, lib.path);
-      if (r.code === 0) console.log(`  ${app.repo} builds against ${lib.repo}`);
-      else {
-        console.error(`  WARNING: ${app.repo} could not build against ${lib.repo}: ${r.why || `exit ${r.code}`}`);
-        warned = true;
+      for (const [user, lib] of [[now, other], [other, now]]) {
+        const id = checkoutId(user, lib);
+        if (!id) continue;
+        const r = await setCheckout(user.path, id, lib.path);
+        if (r.code === 0) {
+          console.log(`  ${user.repo} builds against ${lib.repo}`);
+          paired.push({ user: user.repo, lib: lib.repo });
+        } else {
+          console.error(`  WARNING: ${user.repo} could not build against ${lib.repo}: ${r.why || `exit ${r.code}`}`);
+          warned = true;
+        }
       }
     }
     made.push(now);
   }
 
   if (joinSpec && helpers.length) {
-    const note = joinMessage({ stack, helpers });
+    const note = joinMessage({ stack, helpers, paired });
     const target = bareAddress(joinSpec.lead.address);
     const sent = target ? await hc(["send", target, note]) : null;
     if (sent !== 0) {

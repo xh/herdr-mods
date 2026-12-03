@@ -11,7 +11,8 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, Scrollbar, ScrollHandle } from "gpui-base";
 import { run, props, closeOverlay, spaces, panes, terminals, agents, exec, hc, home, appHome, shared, readTextFile } from "herdr";
-import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout } from "./git.js";
+import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout, devServers } from "./git.js";
+import { serversNote } from "./hoist.js";
 import { parse, readRefs } from "./rows.js";
 import { helperDir, helperNode, parseConfig, CONFIG } from "./paths.js";
 import { repoRows, memberStatus, memberArgs, tick, setLead, stackKey, stackMembers, onMachine, memberLead, leadless, untagged, withMembers, bareAddress, teardownTargets } from "./stack-model.js";
@@ -567,7 +568,7 @@ export class StackState {
       if (!list.length) return void d.failed.push(`${row.repo}: couldn't read its worktrees.`);
       for (const c of teardownTargets(list, d.name)) {
         const r = { repo: row.repo, main: repo.main, path: c.path, list, ticked: false, done: false, gone: false };
-        r.st = { ready: false, dirty: false, unpushed: [], branchLost: false, deleteBranch: false, error: "" };
+        r.st = { ready: false, dirty: false, unpushed: [], branchLost: false, servers: [], deleteBranch: false, error: "" };
         d.repos[i].push(r);
         try {
           const status = await git(c.path, STATUS, this.on);
@@ -575,6 +576,7 @@ export class StackState {
           r.st.dirty = status.out !== "";
           r.st.unpushed = (await submodules(c.path, this.on)).unpushed;
           r.st.branchLost = await lostCommits(repo.main, d.name, this.on);
+          r.st.servers = (await devServers(c.path, this.on)) ?? [];
           r.st.ready = true;
           r.ticked = true;
         } catch (error) { r.st.error = error?.message ?? String(error); }
@@ -714,6 +716,7 @@ export class StackState {
         .when(st.dirty, (el) => el.child(line(t.blocked, "Uncommitted changes will be lost.")))
         .when(st.unpushed.length > 0, (el) => el.child(line(t.blocked, `Submodule ${st.unpushed.join(", ")} has commits pushed nowhere.`)))
         .when(d.branches && st.branchLost, (el) => el.child(line(t.blocked, `Branch ${d.name} has commits on no other branch.`)))
+        .when(st.servers.length > 0, (el) => el.child(line(t.muted, serversNote(st.servers))))
         .when(Boolean(st.error), (el) => el.child(line(t.blocked, st.error)));
     };
     const ticked = rows.some((r) => r.ticked && r.st.ready && !r.gone);
