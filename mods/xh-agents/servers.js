@@ -42,14 +42,18 @@ export const crashed = (e) =>
   e?.state === "stopped" && e.exitCode != null && e.exitCode !== 0 && !e.stoppedByRequest;
 
 // Owner (the XH_SERVER_OWNER that started it) -> [{stack, proc}], for servers that are up or crashed.
+// XH: an owner is a terminal id on the servers' machine. For a remote machine (data.machine), it
+// gets that machine's prefix, so it matches the agent's address as Herdr shows it ("studio/t7").
 export function serversByOwner(data) {
   const out = new Map();
+  const pre = data?.machine ? `${data.machine}/` : "";
   for (const s of data?.stacks ?? []) {
     for (const p of PROCS) {
       const e = s[p];
       if (!e?.owner || (e.state === "stopped" && !crashed(e))) continue;
-      if (!out.has(e.owner)) out.set(e.owner, []);
-      out.get(e.owner).push({ stack: s, proc: p });
+      const owner = e.owner.includes("/") ? e.owner : pre + e.owner;
+      if (!out.has(owner)) out.set(owner, []);
+      out.get(owner).push({ stack: s, proc: p });
     }
   }
   return out;

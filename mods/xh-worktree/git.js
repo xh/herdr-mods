@@ -1,5 +1,6 @@
 import { exec, panes, run } from "herdr";
 import { upServers, xhServerWhy } from "./hoist.js";
+import { viaLogin } from "./login.js";
 
 export const STATUS = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain"];
 
@@ -58,7 +59,7 @@ export function spaceOf(path, all, on, spaceList, paneList) {
 
 // XH: @xh/hoist-cli's xh-server, through a login shell so nvm's node is on PATH (here and remote).
 function xhServer(args, on, timeout) {
-  return exec("zsh", ["-ilc", 'exec "$@"', "zsh", "xh-server", ...args], { on, timeout });
+  return exec(...viaLogin(["xh-server", ...args]), { on, timeout });
 }
 
 // The Hoist dev servers up in checkout `top`: ["rsbuild", "grails"], [] when none or when it is

@@ -7,10 +7,15 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, appHome, readTextFile, writeTextFile, notify, pickFolder, nextCommand } from "herdr";
+import { spaces, machines, panes, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, appHome, readTextFile, writeTextFile, notify, pickFolder, nextCommand } from "herdr";
 import * as fs from "fs/promises";
 import { parseGroups, byGroup, visible, keyOf } from "./groups.js";
 import { syncedPath, saveText } from "./paths.js";
+import { FOCUS, focusMatches, withoutTokens } from "./focus.js";
+
+// XH: whether xh-worktree is installed (true, false; undefined until checked). xh-menu and
+// xh-new-menu read it to hide worktree items, since they open that mod by name.
+const WORKTREE_MOD = "xh-spaces.worktreeMod";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -85,6 +90,8 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
+    this.checkWorktreeMod(cx);
+    cx.timer.every(60000, (cx) => this.checkWorktreeMod(cx));
     // XH: cmd-n (keys.json "xh-spaces.new") and the palette entries in mod.json land here.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -129,6 +136,7 @@ export default class Spaces extends View {
   openWorktree(action) {
     const space = spaces().find(s => s.active);
     if (!space) return;
+    if (shared(WORKTREE_MOD) === false) return notify({ title: "xh-worktree isn't installed", body: "Install the xh-worktree mod to make worktrees and stacks.", level: "warning" });
     if (action === "stack") openOverlay({ mod: "xh-worktree", kind: "dialog", modal: true, width: 560, height: 580, props: { space: space.id, action: "stack", tick: true } });
     else openOverlay({ mod: "xh-worktree", kind: "dialog", width: 560, height: 480, props: { space: space.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } });
   }
@@ -650,6 +658,30 @@ export default class Spaces extends View {
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
+  // XH: readTextFile, since fs refuses a path through a linked mod folder.
+  checkWorktreeMod(cx) {
+    cx.spawn(async () => {
+      const text = await readTextFile(`${appHome()}/mods/xh-worktree/mod.json`).catch(() => null);
+      if (shared(WORKTREE_MOD) !== (text !== null)) setShared(WORKTREE_MOD, text !== null);
+    });
+  }
+
+  // XH: a space xh-worktree's helper opened on its machine's core, for a token this window holds
+  // (focus.js): move there once it shows, then drop the token.
+  followFocus(sp, cx) {
+    const pending = shared(FOCUS);
+    if (!pending?.length) return;
+    const hits = focusMatches(pending, terminals(), sp);
+    if (!hits.length) return;
+    setShared(FOCUS, withoutTokens(pending, hits));
+    cx.timer.after(0, () => {
+      for (const h of hits) {
+        run("space.select", { id: h.space });
+        if (h.tab) run("tab.select", { id: h.tab });
+      }
+    });
+  }
+
   render(cx) {
     // XH: the + menu's New space asks through shared state; its popup closes before a folder picker could answer.
     const req = shared("xh-spaces.newSpace");
@@ -658,6 +690,7 @@ export default class Spaces extends View {
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
+    this.followFocus(sp, cx);
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
@@ -688,7 +721,7 @@ export default class Spaces extends View {
         .when(!collapsed, el => el.child("Spaces"))
         // XH: the Stack and + buttons sit together on the right.
         .child(h_flex().flex_none().items_center()
-          .when(!collapsed, el => el.child(div().id("space-stack").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
+          .when(!collapsed && shared(WORKTREE_MOD) !== false, el => el.child(div().id("space-stack").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
             .on_click(() => {
               const at = sp.find(w => w.active) ?? sp.find(w => (w.machine ?? null) === null);
               if (at) openOverlay({ mod: "xh-worktree", kind: "dialog", modal: true, width: 560, height: 580, props: { space: at.id, action: "stack" } });

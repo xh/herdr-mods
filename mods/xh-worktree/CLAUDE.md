@@ -19,9 +19,9 @@ Clone of the shipped `worktree` mod. Opened as "Worktree…" from the space menu
 - First a dry run in the dialog. Errors and exit-3 decisions show there.
 - Warnings from the dry run show in a box under the input. They are stderr lines whose first non-blank text is `WARNING:` (hoist-ai's contract). Enter again on the same branch, base and Claude choice goes on, without a second dry run. Typing, arrows or ⌘ (a flipped Claude choice) need a fresh confirm.
 - The dry run gets `--claude` when Claude will start. `xh-worktree` then warns when xh@hoist-ai has no user-scope install, since project and local installs never reach a new worktree.
-- Then the real run in a visible tab. It opens the new space and closes itself. `--open --claude` makes that space start Claude. If the real run printed any warning, the tab stays open so they can be read.
+- Then the real run in a visible tab. It opens the new space and closes itself. The space opens through the helper's own machine's core: `hc run` with labels `herdr.space=<new id>` and `herdr.tab=<new id>`, which Herdr shows as a new space in every window connected to that core. So no window has to be reachable from the machine doing the work (a Windows app's core can't be reached from its Linux workspace). Focus comes back through a token: the dialog adds it to shared `xh-worktree.focus` (`focus.js`) and passes `--focus-token`; the helper labels the new terminal `xh.focus=<token>`; `xh-spaces` selects that space and tab and drops the token. Without `xh-spaces`, the space opens without focus. `--open --claude` makes that space start Claude. If the real run printed any warning, the tab stays open so they can be read.
 - Type `name` or `name from <base>`. Checkouts go to `<parent>/<repo>-worktrees/<branch>`.
-- Remote spaces: the dry run runs there over `exec { on }`, and the real run's tab goes in a space there. The new space must open in this window, not the remote machine's own Herdr window. So the dialog passes `--open-from <this core's id> --open-as <remote's name here>`. The script finds this computer among its hc machines by that id and runs `herdr-app do space.new` here over `hc exec`. The dry run checks that link too.
+- Remote spaces: the dry run runs there over `exec { on }`, and the real run's tab goes in a space there. Both go through the login shell (`login.js` `LOGIN`: `$SHELL -ilc`, bash or zsh), so node and pnpm from a version manager are found. A helper without `--focus-token` is out of date: the dialog says so.
 - A remote without the `xh-worktree` helper, a `{ folder, machine }` call with no space on that machine, and `{ argv }` keep the shipped plain `git worktree add` into `~/.herdr/worktrees/<repo>/<branch>` (`from <base>` works there too).
 
 ## Remove worktree (action "remove")
@@ -82,15 +82,16 @@ Bash. Runs hoist-ai's setup-worktree script for this mod.
 - `--plugin` prints the user-scope install path, or exits 1 when there is none.
 - `--claude` (with or without `--open`) warns when there is no user-scope install. Claude in a new worktree would then have no xh skills.
 - `--open` sends stderr through `tee` so the run stays visible. If any line starts with `WARNING:`, the terminal stays open after the new space opens.
-- `--open-from <core id> --open-as <name>`: run on another machine for a remote space. The space opens in the asking machine's window (the hc machine with that core id), over `hc exec`, with `--machine <name>`. Without a matching machine it fails, on the dry run too.
+- `--open` starts the new space's terminal with `hc run --bg --keep --outlive-parent --json --cwd <path> --label herdr.space=<sp + 32 hex> --label herdr.tab=<tb + 32 hex>` on this machine's core. `--outlive-parent`, since this terminal closes when done. With `--claude`, the terminal runs `$SHELL -ilc '"$@"; exec "$0" -il' $SHELL claude [-n N] [TASK]`, so the shell stays after Claude exits.
+- `--focus-token T`: adds `--label xh.focus=T`, unless `--no-focus`.
 - Member flags, for a driver that opens several worktrees (used by `xh-stack.mjs`, after `--open`):
   - `--name N`: with `--claude`, starts `claude -n N`.
-  - `--task TEXT`: first message for the new terminal.
-  - `--into-space ID`: opens a tab in that space, not a new space.
+  - `--task TEXT`: Claude's first prompt, passed as its argument.
+  - `--into-space ID`: opens a tab in that space, not a new space. A `machine/` prefix is dropped: labels use ids local to the machine.
   - `--stay`: never closes this terminal or asks to close the tab.
   - `--print`: prints `<worktree path><TAB><terminal address>` on stdout.
-  - `--no-focus`: opens the space or tab with `--focus false`, so it does not take focus. The driver sets it for helpers, not for the lead.
-- When `herdr-app do` fails, the script prints `xh-worktree: error: herdr-app failed: <its output>` on stderr and exits 1.
+  - `--no-focus`: leaves out the focus label, so the window doesn't move there. The driver sets it for helpers, not for the lead.
+- When `hc run` fails, the script prints `xh-worktree: error: hc run failed: <its output>` on stderr and exits 1.
 - Warnings follow hoist-ai's contract: one stderr line whose first non-blank text is `WARNING:`. A warning never changes the exit code.
 
 ### xh-stack.mjs

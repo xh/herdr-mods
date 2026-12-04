@@ -4,24 +4,26 @@
 #   xh-worktree [--claude] [args]
 #                               pass args straight to the script (stdout: the worktree path).
 #                               --claude warns when Claude in the worktree would lack the xh plugin.
-#   xh-worktree --open [--claude] [--open-from ID --open-as NAME] [args]
+#   xh-worktree --open [--claude] [--focus-token T] [args]
 #                               provision, then open the worktree as a Herdr space and close
 #                               this terminal. --claude starts Claude in the new space.
 #                               On failure or warnings, leave the output on screen.
-#                               --open-from: the core id of the machine whose window asked. The
-#                               space opens there (over hc), where this machine is called NAME.
-#                               Without it, the space opens in this machine's own window.
+#                               The space opens through this machine's own core: a terminal
+#                               labelled herdr.space/herdr.tab shows up as a new space in every
+#                               Herdr window connected to it, so no window has to be reachable.
+#                               --focus-token: label the new terminal xh.focus=T. The window that
+#                               asked (it holds T in shared xh-worktree.focus) moves to it.
 #                               Member flags (after --open, for a driver that opens several worktrees):
 #                                 --name N         start Claude as "claude -n N" (with --claude)
-#                                 --task TEXT      first message for the new terminal
+#                                 --task TEXT      Claude's first prompt (with --claude)
 #                                 --into-space ID  open a tab in space ID, not a new space
 #                                 --stay           never close this terminal or ask to close this tab
 #                                 --print          print "<worktree path><TAB><terminal address>" to stdout
-#                                 --no-focus       open the space or tab without taking focus
+#                                 --no-focus       leave out the focus label
 #   xh-worktree --which         print the script path
 #   xh-worktree --plugin        print the user-scope xh@hoist-ai install path (exit 1: none)
 #
-# Run from a login shell (zsh -ilc) so nvm's pnpm and node are on PATH. Sets JAVA_HOME to JDK 21
+# Run from a login shell (login.js) so nvm's pnpm and node are on PATH. Sets JAVA_HOME to JDK 21
 # (XH_JAVA_VERSION overrides) on macOS.
 # Warnings are stderr lines whose first non-blank text is "WARNING:", as the script's are.
 # Exit 5: script not found. Otherwise the script's own codes (1 failed, 2 usage, 3 needs a decision).
@@ -70,7 +72,7 @@ case "${1:-}" in
     --which) echo "$script"; exit 0 ;;
     --open) open=1; shift ;;
 esac
-from=""; as=""; name=""; task=""; into=""; stay=0; print=0; nofocus=0
+token=""; name=""; task=""; into=""; stay=0; print=0; nofocus=0
 while :; do
     case "${1:-}" in
         --claude) claude=1; shift ;;
@@ -80,27 +82,10 @@ while :; do
         --stay) stay=1; shift ;;
         --print) print=1; shift ;;
         --no-focus) nofocus=1; shift ;;
-        --open-from) from=${2:-}; shift 2 || shift ;;
-        --open-as) as=${2:-}; shift 2 || shift ;;
+        --focus-token) token=${2:-}; shift 2 || shift ;;
         *) break ;;
     esac
 done
-
-# XH: when this runs on another machine for a remote space, the space must open in the asking machine's window,
-# not this one's. That machine is the hc machine with the given core id. Checked on the dry run too.
-via=""
-if [[ -n "$from" || -n "$as" ]]; then
-    [[ -n "$from" && -n "$as" ]] || { echo "xh-worktree: usage error: --open-from and --open-as go together." >&2; exit 2; }
-    via=$(hc machine ls --json 2>/dev/null | python3 -c '
-import json, sys
-for m in json.load(sys.stdin).get("machines", []):
-    if m.get("id") == sys.argv[1] and m.get("name"):
-        print(m["name"]); sys.exit(0)
-sys.exit(1)' "$from") || {
-        echo "xh-worktree: error: $(hostname -s) has no hc machine for the machine that asked, so the new space can't open there. Link them with hc machine add." >&2
-        exit 1
-    }
-fi
 
 if (( claude )) && [[ -z "$plugin" ]]; then
     echo "WARNING: xh@hoist-ai has no user-scope install, so Claude in the worktree will lack the xh skills. Run: claude plugin install xh@hoist-ai --scope user" >&2
@@ -118,34 +103,26 @@ if [[ $code -ne 0 || ! -d "$path" ]]; then
     { echo; echo "xh-worktree: provisioning stopped (exit $code). Fix the cause and run the same command again: it resumes."; } >&$(( print ? 2 : 1 ))
     exit $code
 fi
-# Unnamed, so the space follows the checkout and nests under its repo.
-argv=()
+# XH: open through this machine's own core. Herdr turns a terminal labelled with a space id it
+# doesn't know into a new space (unnamed, so it follows the checkout and nests under its repo).
+# A space id it knows gets a new tab. --outlive-parent, since this terminal closes when done.
+hex() { od -An -tx1 -N16 /dev/urandom | tr -d ' \n'; }
+if [[ -n "$into" ]]; then space=${into##*/}; else space="sp$(hex)"; fi
+cmd=(hc run --bg --keep --outlive-parent --json --cwd "$path" --label "herdr.space=$space" --label "herdr.tab=tb$(hex)")
+[[ -n "$token" ]] && (( ! nofocus )) && cmd+=(--label "xh.focus=$token")
 if (( claude )); then
-    if [[ -n "$name" ]]; then
-        argv=(--argv "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' claude -n "$name")")
-    else
-        argv=(--argv '["claude"]')
-    fi
+    # Claude in the login shell, which stays open after Claude exits, as in a Herdr tab.
+    login=${SHELL:-/bin/bash}
+    agent=(claude)
+    [[ -n "$name" ]] && agent+=(-n "$name")
+    [[ -n "$task" ]] && agent+=("$task")
+    cmd+=(-- "$login" -ilc '"$@"; exec "$0" -il' "$login" "${agent[@]}")
 fi
-[[ -n "$task" ]] && argv+=(--task "$task")
-if [[ -n "$into" ]]; then
-    cmd=(tab.new --space "$into" --name "$name" ${argv[@]+"${argv[@]}"} --folder "$path")
-elif [[ -n "$via" ]]; then
-    cmd=(space.new --folder "$path" --machine "$as" ${argv[@]+"${argv[@]}"})
-else
-    cmd=(space.new --folder "$path" --machine '' ${argv[@]+"${argv[@]}"})
-fi
-(( nofocus )) && cmd+=(--focus false)
-# XH: hc exec runs its argv without a shell, so the task text and argv JSON need no quoting.
-if [[ -n "$via" ]]; then
-    opened=$(hc exec --on "$via" -- herdr-app do "${cmd[@]}") || { echo "xh-worktree: error: herdr-app failed: $opened" >&2; exit 1; }
-else
-    opened=$(herdr-app do "${cmd[@]}") || { echo "xh-worktree: error: herdr-app failed: $opened" >&2; exit 1; }
-fi
+opened=$("${cmd[@]}") || { echo "xh-worktree: error: hc run failed: $opened" >&2; exit 1; }
 if (( print )); then
-    term=$(printf '%s' "$opened" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("terminal",""))' 2>/dev/null)
+    term=$(printf '%s' "$opened" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address",""))' 2>/dev/null)
     if [[ -z "$term" ]]; then
-        echo "xh-worktree: error: herdr-app gave no terminal address. It printed: $opened" >&2
+        echo "xh-worktree: error: hc run gave no terminal address. It printed: $opened" >&2
         exit 1
     fi
     printf '%s\t%s\n' "$path" "$term"

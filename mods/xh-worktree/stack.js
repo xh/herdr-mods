@@ -10,14 +10,16 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, Scrollbar, ScrollHandle } from "gpui-base";
-import { run, props, closeOverlay, spaces, panes, terminals, agents, exec, hc, home, appHome, shared, readTextFile } from "herdr";
+import { run, props, closeOverlay, spaces, panes, terminals, agents, exec, home, appHome, shared, setShared, readTextFile } from "herdr";
 import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout, devServers } from "./git.js";
 import { serversNote } from "./hoist.js";
 import { parse, readRefs } from "./rows.js";
 import { helperDir, helperNode, parseConfig, CONFIG } from "./paths.js";
+import { LOGIN } from "./login.js";
+import { FOCUS, newToken, addToken } from "./focus.js";
 import { repoRows, memberStatus, memberArgs, tick, setLead, stackKey, stackMembers, onMachine, memberLead, leadless, untagged, withMembers, bareAddress, teardownTargets } from "./stack-model.js";
 
-const SHELL = ["zsh", "-ilc", 'exec "$@"', "zsh"];
+const SHELL = LOGIN;
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 // A tick box. `off` is a hollow, dim one that can't be ticked.
@@ -271,14 +273,10 @@ export class StackState {
       const into = status.kind === "worktree" ? spaceOf(status.path, f.list, this.on, spaces(), panes()) : null;
       members.push({ repo, lead: !joining && repo === lead, intoSpace: into?.id ?? null, args: memberArgs(f.repo.main, name, base ?? null, status), main: f.repo.main });
     }
-    // On a remote, new spaces must open in this window: the script finds this computer by its core id.
-    let open = [];
-    if (this.on) {
-      const st = await hc(["server", "status", "--json"]);
-      const id = st.code === 0 ? JSON.parse(st.stdout)?.core?.id : null;
-      if (!id) return "Couldn't read this computer's hc core id.";
-      open = ["--open-from", id, "--open-as", this.on];
-    }
+    // XH: the helper opens each space through its machine's own core. The lead's carries the
+    // token that brings this window to it (focus.js, xh-spaces); helpers open with --no-focus.
+    const token = newToken();
+    const open = ["--focus-token", token];
     // Warnings stop here once. Enter again on the same name, base, ticks, lead and members goes on.
     if (this.warn?.key !== key) {
       const script = this.driver.replace(/xh-stack\.mjs$/, "xh-worktree");
@@ -288,7 +286,9 @@ export class StackState {
         cx.notify();
         const dry = await exec(SHELL[0], [...SHELL.slice(1), script, "--claude", ...open, ...mb.args, "--dry-run"], { cwd: mb.main, on: this.on, timeout: 120_000 });
         if (dry.code !== 0) {
-          this.rowError[mb.repo] = problem(dry);
+          this.rowError[mb.repo] = /--focus-token/.test(`${dry.stderr}${dry.stdout}`)
+            ? `The xh-worktree helper${this.on ? ` on ${this.on}` : ""} is out of date. Update herdr-mods there.`
+            : problem(dry);
           this.warn = null;
           this.reload(this.rows().find((r) => r.repo === mb.repo), cx);
           return WAIT;
@@ -316,6 +316,7 @@ export class StackState {
       };
     }
     const tab = joining ? `stack ${name} ${ticked.map((r) => `+${r}`).join(" ")}` : `stack ${name}`;
+    setShared(FOCUS, addToken(shared(FOCUS), token));
     run("tab.new", { space, name: tab, argv: [...SHELL, helperNode(this.on, this.config), this.driver, JSON.stringify(spec)] });
     return "";
   }

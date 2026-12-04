@@ -72,7 +72,7 @@ function run(spec, extraEnv = {}) {
 const val = (c, flag) => c[c.indexOf(flag) + 1];
 
 test("helpers first, lead last, with flags and briefing", () => {
-  const spec = { stack: "s", brief: "do it", open: ["--open-from", "c1", "--open-as", "studio"], members: [member("a", true, "s7"), member("b"), member("c")] };
+  const spec = { stack: "s", brief: "do it", open: ["--focus-token", "tok"], members: [member("a", true, "s7"), member("b"), member("c")] };
   const r = run(spec);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(r.calls.map((c) => val(c, "--repo")), ["b", "c", "a"]);
@@ -82,8 +82,7 @@ test("helpers first, lead last, with flags and briefing", () => {
   assert.ok(!b.includes("--into-space"));
   assert.ok(b.includes("--no-focus") && !a.includes("--no-focus"));
   assert.equal(val(a, "--into-space"), "s7");
-  assert.equal(val(a, "--open-from"), "c1");
-  assert.equal(val(a, "--open-as"), "studio");
+  assert.equal(val(a, "--focus-token"), "tok");
   const task = val(a, "--task");
   assert.ok(task.includes("s-b") && task.includes("/w/b/s") && task.includes("t1"));
   assert.ok(task.includes("t2") && !task.includes("studio/t2"));

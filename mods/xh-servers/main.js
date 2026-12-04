@@ -12,9 +12,9 @@
 import { View, div, image } from "gpui-kit";
 import { square } from "./square.js";
 import { stacksToShow, isInline, inRecord, needsRestart, crashed, procOf, HOIST_LIBS, PROCS } from "./servers.js";
-import { cli, why } from "./cli.js";
+import { cli, cliEnv, why } from "./cli.js";
 import { h_flex, v_flex } from "gpui-base";
-import { spaces, theme, exec, home, shared, setShared, openOverlay, closeOverlay, props, notify } from "herdr";
+import { spaces, focused, theme, exec, home, appHome, shared, setShared, openOverlay, closeOverlay, props, notify, readTextFile, window } from "herdr";
 
 const TITLE = { rsbuild: "Rsbuild", grails: "Grails" };
 const title = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
@@ -23,8 +23,24 @@ const title = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 const hasTags = (s, p) => Boolean(s[p].external || s[p].agentLogin);
 const TAG_LINE = 22; // the tag line's 18px plus the card's 4px gap
 const activeSpace = () => spaces().find(s => s.active);
-const tilde = (path) => (path && path.startsWith(home() + "/") ? "~" + path.slice(home().length) : path);
-const at = (c) => `${tilde(c.path)}${c.branch ? ` (${c.branch})` : ""}`;
+// XH: the stacks shown are the focused space's machine's (null: this computer), for the folder of
+// its focused terminal, else where the space started. A remote space's servers run there.
+const machineNow = () => activeSpace()?.machine ?? null;
+function folderNow() {
+  const s = activeSpace(), f = focused();
+  return (f?.cwd && f.space === s?.id ? f.cwd : null) ?? s?.folder ?? null;
+}
+// Paths as ~ against the home of the machine they are on.
+const tilde = (path, h = home()) => (path && h && path.startsWith(h + "/") ? "~" + path.slice(h.length) : path);
+const at = (c, h) => `${tilde(c.path, h)}${c.branch ? ` (${c.branch})` : ""}`;
+// XH: Hoist's dev URLs. Opened on this computer, at localhost, or at user/xh-servers/config.json's
+// hosts[machine] for a remote one (a forwarded port needs nothing).
+function openUrl(url) {
+  const p = window()?.platform;
+  const [cmd, args] = p === "windows" ? ["explorer.exe", [url]] : p === "linux" ? ["xdg-open", [url]] : ["open", [url]];
+  exec(cmd, args).catch(() => {});
+}
+const CONFIG = "user/xh-servers/config.json";
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const norm = (path) => (path ?? "").replace(/\/+$/, "");
 
@@ -45,6 +61,10 @@ export default class XhServers extends View {
     this.dialog = props()?.checkouts ?? null;
     this.mode = this.dialog ? "checkouts" : props()?.popup || props()?.overlay ? "popup" : "bar";
     this.busy = {};
+    this.config = {};
+    cx.spawn(async () => {
+      try { this.config = JSON.parse((await readTextFile(`${appHome()}/${CONFIG}`)) ?? "{}") ?? {}; } catch { this.config = {}; }
+    });
     this.refresh(cx);
     // Poll faster while anything is starting or an action is underway.
     cx.timer.every(2000, (cx) => {
@@ -55,20 +75,32 @@ export default class XhServers extends View {
     });
   }
 
+  // The machine this copy acts on: the dialog's own, else the one the shared status came from.
+  machine() {
+    return this.dialog ? (props()?.machine ?? null) : (shared("xh-servers")?.machine ?? null);
+  }
+
   // The bar and popup share `status --all` for the current space. The dialog keeps its own stack,
   // so it still shows once nothing in that stack runs.
   async fetchStatus() {
-    const folder = this.dialog ?? activeSpace()?.folder ?? null;
+    const on = this.dialog ? this.machine() : machineNow();
+    const folder = this.dialog ?? folderNow();
     const args = ["status", ...(this.dialog ? [] : ["--all"]), "--json", ...(folder ? ["--dir", folder] : [])];
-    let data;
-    try {
-      const r = await cli(this, "xh-server", args, 20000);
-      data = JSON.parse(r.stdout || "{}");
-      // The old Python xh-server answers with client/server: @xh/hoist-cli is not installed yet.
-      if (data.version !== 1 || (data.stacks ?? []).some(s => !s.rsbuild)) throw new Error("not @xh/hoist-cli");
-    } catch (e) {
-      data = { stacks: [], error: `${e.message ?? e}` };
+    let data, h = null;
+    // XH: a local space on Windows has no Hoist toolchain (no sh, no node): nothing to show.
+    if (!on && window()?.platform === "windows") data = { stacks: [] };
+    else {
+      try {
+        h = (await cliEnv(this, on)).home;
+        const r = await cli(this, "xh-server", args, 20000, on);
+        data = JSON.parse(r.stdout || "{}");
+        // The old Python xh-server answers with client/server: @xh/hoist-cli is not installed yet.
+        if (data.version !== 1 || (data.stacks ?? []).some(s => !s.rsbuild)) throw new Error("not @xh/hoist-cli");
+      } catch (e) {
+        data = { stacks: [], error: `${e.message ?? e}` };
+      }
     }
+    data = { ...data, machine: on, home: h };
     if (this.dialog) this.data = data;
     else setShared("xh-servers", { ...data, folder, at: Date.now() });
   }
@@ -86,10 +118,11 @@ export default class XhServers extends View {
   // Run a command for one stack, toast its failure, then fetch status again.
   run(cx, key, label, cmd, args, timeout) {
     this.busy[key] = label;
+    const on = this.machine();
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await cli(this, cmd, args, timeout);
+        const r = await cli(this, cmd, args, timeout, on);
         if (r.code !== 0) notify({ title: `${cmd} ${args[0]} failed`, body: why(r), level: "error" });
         else await this.fetchStatus();
       } catch (e) {
@@ -115,9 +148,9 @@ export default class XhServers extends View {
     const t = theme();
     if (this.mode === "checkouts") return this.renderCheckouts(t, this.data?.stacks?.[0] ?? null);
     const data = shared("xh-servers");
-    // The space changed since the last status: fetch for the new one.
-    const folder = activeSpace()?.folder ?? null;
-    if (data && data.folder !== folder && !this.loading) this.refresh(cx);
+    this.home = data?.home ?? null;
+    // The space, its machine or the focused folder changed since the last status: fetch again.
+    if (data && (data.folder !== folderNow() || (data.machine ?? null) !== machineNow()) && !this.loading) this.refresh(cx);
     return this.mode === "popup" ? this.renderPopup(t, data) : this.renderBar(t, data);
   }
 
@@ -138,7 +171,7 @@ export default class XhServers extends View {
       }));
     if (data?.error) {
       return root.child(div().id("xh-servers-error").text_color(t.blocked).child("xh-server unavailable")
-        .tooltip(`${data.error}. Install @xh/hoist-cli and link xh-server and xh-checkouts into ~/.local/bin.`));
+        .tooltip(`${data.error}. Install @xh/hoist-cli${data.machine ? ` on ${data.machine}` : ""}, with xh-server and xh-checkouts on its login shell's PATH or in ~/.local/bin.`));
     }
     if (!list.length) return root.child(div().text_color(t.dim).child("No Servers"));
     return root
@@ -169,7 +202,7 @@ export default class XhServers extends View {
     const bad = Boolean(s.recordProblem) || list.some(c => c.problem);
     const color = bad ? t.blocked : t.accent;
     const tip = s.recordProblem ? `Can't read xh-checkouts.local.json: ${s.recordProblem}`
-      : list.length ? `${list.map(c => `${c.id}: ${at(c)}${c.problem ? ` (${c.problem})` : ""}`).join("\n")}\nClick to edit.`
+      : list.length ? `${list.map(c => `${c.id}: ${at(c, this.home)}${c.problem ? ` (${c.problem})` : ""}`).join("\n")}\nClick to edit.`
       : "Every package comes from its installed release. Click to add a checkout.";
     return div().id(`${s.root}-checkouts`).h(18).px(5).flex().flex_none().items_center().rounded(3).text_size(10.5)
       .cursor_pointer().tooltip(tip)
@@ -177,7 +210,7 @@ export default class XhServers extends View {
       .when(!list.length && !bad, c => c.border(1).border_color(t.border).text_color(t.dim).hover(st => st.text_color(t.foreground)))
       .on_click(() => {
         closeOverlay(props().overlay);
-        openOverlay({ mod: "xh-servers", kind: "dialog", width: 520, height: 420, props: { checkouts: s.root } });
+        openOverlay({ mod: "xh-servers", kind: "dialog", width: 520, height: 420, props: { checkouts: s.root, machine: this.machine() } });
       })
       .child(list.length ? plural(list.length, "checkout") : "Checkouts");
   }
@@ -197,14 +230,17 @@ export default class XhServers extends View {
         : [this.button(t, `${id}-stop`, "Stop", cx => this.act(cx, s, "stop", p)), ...(e.external || s.orphan ? [] : [restart])];
     const port = e.port && div().id(`${id}-port`).text_color(t.dim).cursor_pointer().hover(st => st.text_color(t.accent))
       .tooltip(p === "rsbuild" ? "Open the app" : "Ping the server")
-      .on_click(() => exec("open", [p === "rsbuild" ? `http://localhost:${e.port}/app/` : `http://localhost:${e.port}/xh/ping`]).catch(() => {}))
+      .on_click(() => {
+        const host = (this.machine() && this.config?.hosts?.[this.machine()]) || "localhost";
+        openUrl(p === "rsbuild" ? `http://${host}:${e.port}/app/` : `http://${host}:${e.port}/xh/ping`);
+      })
       .child(`:${e.port}`);
     const state = crashed(e) ? `Exited ${e.exitCode}` : STATE_TEXT[e.state];
     const tag = (tagId, text, color) => div().id(tagId).flex_none().px(5).rounded(3).bg(t.raised).text_size(10.5).text_color(color).child(text);
     const local = e.checkouts ?? [];
     const row = h_flex().h(26).gap(8).items_center()
       .child(div().id(`${id}-dot`).flex_none().child(dot(t, e, 8, isInline(s, p)))
-        .when(local.length > 0, el => el.tooltip(`Started with ${local.map(c => `${c.id} from ${at(c)}`).join(", ")}`)))
+        .when(local.length > 0, el => el.tooltip(`Started with ${local.map(c => `${c.id} from ${at(c, this.home)}`).join(", ")}`)))
       .child(div().w(60).flex_none().whitespace_nowrap().text_color(t.foreground).child(TITLE[p]))
       .child(div().text_color(crashed(e) ? t.blocked : t.muted).child(state))
       .when(Boolean(port), el => el.child(port))
@@ -247,7 +283,7 @@ export default class XhServers extends View {
         .child(image("mods/xh-servers/xh-mark.svg").w(31).h(12))
         .child(div().text_size(12).font_semibold().text_color(t.foreground).child("Hoist Servers")))
       .when(Boolean(data?.error), el => el.child(div().text_color(t.blocked)
-        .child(`xh-server unavailable: ${data.error}. Install @xh/hoist-cli and link xh-server and xh-checkouts into ~/.local/bin.`)))
+        .child(`xh-server unavailable: ${data.error}. Install @xh/hoist-cli${data.machine ? ` on ${data.machine}` : ""}, with xh-server and xh-checkouts on its login shell's PATH or in ~/.local/bin.`)))
       .when(!list.length && !data?.error, el => el.child(div().text_color(t.dim)
         .child("No Hoist servers running. Open a space in a Hoist app to start one.")))
       .children(list.map(s => this.card(t, s)));
@@ -258,11 +294,12 @@ export default class XhServers extends View {
   // One stack's xh-checkouts.local.json: each checkout with Remove, Add for a missing Hoist library
   // (at xh-checkouts' default path), and Restart for any running process that started with others.
   renderCheckouts(t, s) {
+    this.home = this.data?.home ?? null;
     const close = () => closeOverlay(props().overlay);
     const head = h_flex().gap(7).items_center()
       .child(image("mods/xh-servers/xh-mark.svg").w(31).h(12))
       .child(div().text_size(12).font_semibold().text_color(t.foreground).child(s ? `${title(s.app)} checkouts` : "Checkouts"))
-      .child(div().min_w(0).truncate().text_color(t.dim).child(tilde(this.dialog)));
+      .child(div().min_w(0).truncate().text_color(t.dim).child(`${tilde(this.dialog, this.home)}${this.machine() ? ` on ${this.machine()}` : ""}`));
     const shell = v_flex().id("xh-checkouts").size_full().p(14).gap(10).bg(t.popover).text_size(12.5).text_color(t.muted).child(head);
     if (!s) {
       return shell.child(div().text_color(this.data?.error ? t.blocked : t.dim)
@@ -281,7 +318,7 @@ export default class XhServers extends View {
           .child(h_flex().gap(6).items_center()
             .child(div().text_color(t.foreground).child(c.id))
             .when(pending(c), el => el.child(div().px(5).rounded(3).bg(t.raised).text_size(10.5).text_color(t.accent).child("at restart"))))
-          .child(div().truncate().text_size(11.5).text_color(c.problem ? t.blocked : t.dim).child(c.problem ? `${tilde(c.path)}: ${c.problem}` : at(c))))
+          .child(div().truncate().text_size(11.5).text_color(c.problem ? t.blocked : t.dim).child(c.problem ? `${tilde(c.path, this.home)}: ${c.problem}` : at(c, this.home))))
         .child(busy ? div().text_size(11.5).text_color(t.dim).child("Removing…")
           : this.button(t, `co-rm-${c.id}`, "Remove", cx => this.editCheckout(cx, s, "remove", c.id)));
     });
@@ -293,7 +330,7 @@ export default class XhServers extends View {
           .text_color(t.dim).opacity(0.5).tooltip(`Can't add ${l.name}: ${d?.problem ?? "no default checkout"}`).child(`Add ${l.name}`);
       }
       return this.button(t, `co-add-${l.name}`, `Add ${l.name}`, cx => this.editCheckout(cx, s, "set", l.name))
-        .tooltip(`From ${tilde(d.path)}`);
+        .tooltip(`From ${tilde(d.path, this.home)}`);
     });
     const stale = PROCS.filter(p => needsRestart(s, p));
     const restartBusy = stale.some(p => this.busy[`${s.root}|${p}`]) || this.busy[`${s.root}|both`];

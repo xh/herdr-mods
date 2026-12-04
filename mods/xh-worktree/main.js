@@ -10,12 +10,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, exec, hc, home, appHome, shared, setShared, readTextFile } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, exec, home, appHome, shared, setShared, readTextFile } from "herdr";
 import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout, devServers } from "./git.js";
 import { serversNote } from "./hoist.js";
 import { parse, readRefs, pickRows } from "./rows.js";
 import { StackState } from "./stack.js";
 import { helperDir, parseConfig, CONFIG } from "./paths.js";
+import { LOGIN } from "./login.js";
+import { FOCUS, newToken, addToken } from "./focus.js";
 
 // XH: shared, so the choice holds across spaces (localStorage is per props, so per space).
 const CLAUDE = "xh-worktree.claude";
@@ -166,26 +168,21 @@ export default class Worktree extends View {
   async provision(script, space, branch, base, claude) {
     const has = async (ref) => (await git(this.repo.main, ["show-ref", "--verify", "--quiet", ref], this.on)).ok;
     const existing = !base && ((await has(`refs/heads/${branch}`)) || (await has(`refs/remotes/origin/${branch}`)));
-    // XH: on a remote, the new space must open in this window, not the remote machine's own. The
-    // script finds this computer among its hc machines by this core's id.
-    let open = [];
-    if (this.on) {
-      const st = await hc(["server", "status", "--json"]);
-      const id = st.code === 0 ? JSON.parse(st.stdout)?.core?.id : null;
-      if (!id) return "Couldn't read this computer's hc core id.";
-      open = ["--open-from", id, "--open-as", this.on];
-    }
+    // XH: the helper opens the space through its own machine's core, so no window has to be
+    // reachable from there. The token brings this window to it (focus.js, xh-spaces).
+    const token = newToken();
+    const open = ["--focus-token", token];
     const args = ["--repo", this.repo.main, "--branch", branch, ...(base ? ["--base", base] : []), ...(existing ? ["--existing-branch"] : [])];
     // A login shell, so nvm's pnpm and node are on PATH (as for xh-server).
-    const shell = ["zsh", "-ilc", 'exec "$@"', "zsh", script];
+    const shell = [...LOGIN, script];
     // XH: warnings stop here once. Enter again on the same branch, base and Claude choice goes
     // on without a second dry run: the real run's tab stays open if it warns.
     const key = JSON.stringify([branch, base ?? null, claude]);
     if (this.warn?.key !== key) {
       // --claude: xh-worktree also warns when Claude there would lack the xh plugin.
       const dry = await exec(shell[0], [...shell.slice(1), ...(claude ? ["--claude"] : []), ...open, ...args, "--dry-run"], { cwd: this.repo.main, on: this.on, timeout: 120_000 });
-      // XH: a remote helper out of step with this one has no --open-from.
-      if (dry.code !== 0 && this.on && /--open-from/.test(`${dry.stderr}${dry.stdout}`)) return `xh-worktree on ${this.on} is out of date. Update herdr-mods there.`;
+      // XH: a helper out of step with this one has no --focus-token.
+      if (dry.code !== 0 && /--focus-token/.test(`${dry.stderr}${dry.stdout}`)) return `The xh-worktree helper${this.on ? ` on ${this.on}` : ""} is out of date. Update herdr-mods there.`;
       if (dry.code !== 0) return problem(dry);
       const lines = warnings(dry);
       if (lines.length) {
@@ -194,6 +191,7 @@ export default class Worktree extends View {
       }
     }
     this.warn = null;
+    setShared(FOCUS, addToken(shared(FOCUS), token));
     run("tab.new", { space, name: `worktree ${branch}`, argv: [...shell, "--open", ...(claude ? ["--claude"] : []), ...open, ...args] });
     return "";
   }

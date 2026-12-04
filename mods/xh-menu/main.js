@@ -82,15 +82,17 @@ function items(p, git) {
       ];
     case "space": {
       const stack = stackOf(tg.id);
+      // XH: xh-spaces records whether xh-worktree is installed. Its items open it by name.
+      const wt = shared("xh-spaces.worktreeMod") !== false;
       return [
         ["Rename", "space.rename", { id: tg.id }],
         ["Icon…", "xh-icon", { space: tg.id }],
         ...(git !== "linked" ? [["Next color", "xh-color", { space: tg.id }], ["Group…", "xh-group", { space: tg.id }]] : []),
-        ...(git ? [["Worktree…", "worktree", { space: tg.id, action: "open" }]] : []),
-        ...(git ? [["Stack…", "worktree", { space: tg.id, action: "stack", tick: true }]] : []),
-        ...(stack ? [["Add repo to stack…", "worktree", { space: tg.id, action: "stack", name: stack }]] : []),
-        ...(stack ? [["Tear down stack…", "worktree", { space: tg.id, action: "stack", name: stack, teardown: true }]] : []),
-        ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
+        ...(wt && git ? [["Worktree…", "worktree", { space: tg.id, action: "open" }]] : []),
+        ...(wt && git ? [["Stack…", "worktree", { space: tg.id, action: "stack", tick: true }]] : []),
+        ...(wt && stack ? [["Add repo to stack…", "worktree", { space: tg.id, action: "stack", name: stack }]] : []),
+        ...(wt && stack ? [["Tear down stack…", "worktree", { space: tg.id, action: "stack", name: stack, teardown: true }]] : []),
+        ...(wt && git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ["Close", "space.close", { id: tg.id }],
       ];
     }

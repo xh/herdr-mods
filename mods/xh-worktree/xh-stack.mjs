@@ -16,7 +16,7 @@
 // @xh/hoist-cli's xh-checkouts: an app against hoist-react, hoist-core and companion packages, a
 // library such as hoist-chat-kit against hoist-react. A join pairs the new members with each
 // other, and its note asks the lead to pair them with the rest. XH_CHECKOUTS_BIN overrides it (for tests).
-// Run from a login shell (zsh -ilc) so node and the tools xh-worktree needs are on PATH.
+// Run from a login shell (login.js) so node and the tools xh-worktree needs are on PATH.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

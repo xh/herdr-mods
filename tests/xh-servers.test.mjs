@@ -78,6 +78,13 @@ test("serversByOwner: live or crashed servers, grouped by owner", () => {
   assert.equal(serversByOwner(null).size, 0);
 });
 
+test("serversByOwner: a remote machine's owners carry its prefix", () => {
+  const a = stack({ rsbuild: proc({ state: "running", port: 3000, owner: "t1" }), grails: proc({ state: "running", owner: "studio/t9", agentLogin: null }) });
+  const m = serversByOwner({ machine: "studio", stacks: [a] });
+  assert.deepEqual([...m.keys()].sort(), ["studio/t1", "studio/t9"]);
+  assert.deepEqual([...serversByOwner({ machine: null, stacks: [a] }).keys()].sort(), ["studio/t9", "t1"]);
+});
+
 test("serverName: app, process and port", () => {
   assert.equal(serverName(stack(), "grails"), "toolbox-grails");
   assert.equal(serverName(stack({ rsbuild: proc({ port: 3002 }) }), "rsbuild"), "toolbox-rsbuild-3002");
