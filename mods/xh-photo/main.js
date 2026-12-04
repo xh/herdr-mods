@@ -14,6 +14,7 @@ const DEFAULT_FOLDER = "~/Pictures/Herdr";
 const CACHE = "user/xh-photo/cache";
 const EXTS = ["jpg", "jpeg", "png", "webp", "gif", "heic"];
 const MAX_PX = 1600;
+const RETRY_MS = 30 * 1000;
 
 const isImage = f => !f.startsWith(".") && EXTS.includes(f.split(".").pop().toLowerCase());
 const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
@@ -42,15 +43,25 @@ export default class XhPhoto extends View {
     });
   }
 
-  // XH: exec, not fs.readdir, which can't read outside the app home.
+  // XH: exec, not fs.readdir, which can't read outside the app home. Null when the listing fails.
   async list() {
     const r = await exec("ls", ["-1", this.folder]).catch(() => null);
-    return r?.code === 0 ? r.stdout.split("\n").filter(Boolean) : [];
+    return r?.code === 0 ? r.stdout.split("\n").filter(Boolean) : null;
+  }
+
+  // XH: an exec can fail for a moment, e.g. at app start when many mods exec at once.
+  // Try again soon, rather than show nothing until the folder changes or the day rolls over.
+  retry(cx) {
+    if (this.retrying) return;
+    this.retrying = true;
+    cx.timer.after(RETRY_MS, (cx) => { this.retrying = false; this.load(cx); });
   }
 
   load(cx) {
     cx.spawn(async (cx) => {
-      const files = (await this.list()).filter(isImage).sort();
+      const listed = await this.list();
+      if (!listed) return this.retry(cx);
+      const files = listed.filter(isImage).sort();
       if (!files.length) { this.photo = this.name = null; cx.notify(); return; }
       let pin = null;
       try { pin = JSON.parse(localStorage.getItem("pin") ?? "null"); } catch {}
@@ -66,6 +77,7 @@ export default class XhPhoto extends View {
       const w = Number(r?.stdout.match(/pixelWidth: (\d+)/)?.[1]), h = Number(r?.stdout.match(/pixelHeight: (\d+)/)?.[1]);
       this.photo = w && h ? { path: out, w, h } : null;
       this.name = this.photo ? name : null;
+      if (!this.photo) this.retry(cx);
       cx.notify();
     });
   }
@@ -75,7 +87,7 @@ export default class XhPhoto extends View {
     if (!src) return;
     cx.spawn(async (cx) => {
       await exec("mkdir", ["-p", this.folder]).catch(() => {});
-      const taken = await this.list();
+      const taken = (await this.list()) ?? [];
       const ext = src.split(".").pop().toLowerCase(), base = slug(src.split("/").pop());
       let name = `${base}.${ext}`;
       for (let i = 2; taken.includes(name); i++) name = `${base}-${i}.${ext}`;
@@ -89,7 +101,7 @@ export default class XhPhoto extends View {
   // Pins the photo after the shown one, in name order, for the rest of today.
   next(cx) {
     cx.spawn(async (cx) => {
-      const files = (await this.list()).filter(isImage).sort();
+      const files = ((await this.list()) ?? []).filter(isImage).sort();
       if (files.length < 2) return;
       const name = files[(files.indexOf(this.name) + 1) % files.length];
       localStorage.setItem("pin", JSON.stringify({ day: this.day, name }));

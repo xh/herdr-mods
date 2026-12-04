@@ -15,6 +15,7 @@ A sidebar block that shows one photo a day, cover-filled (scaled to fill, center
 
 - Files sorted by name, index = local day number mod count. Machines that share a folder show the same photo.
 - A 10-minute timer only checks whether the date rolled over. `watchFolder` reloads when the folder changes.
+- If listing the folder or reading the resized photo fails, it tries again in 30 seconds. An exec can fail at app start, when many mods exec at once. Before this, one failure left the block empty for the day.
 
 ## Gotchas
 
