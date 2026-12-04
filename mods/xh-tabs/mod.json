@@ -4,5 +4,16 @@
   "cloned_from": {
     "name": "tabs",
     "version": "0.1.15"
-  }
+  },
+  "palette": [
+    {
+      "title": "Toggle Review panel",
+      "command": "layout.toggle",
+      "args": {
+        "id": "review"
+      },
+      "group": "XH",
+      "words": "diff changes code review"
+    }
+  ]
 }

@@ -132,7 +132,8 @@ function repoOf(id, name, names) {
 export default class Agents extends View {
   init(_props, cx) {
     this.folded = new Set();
-    // Each agent's last state and when it changed (ms), kept across restarts.
+    // Each agent's last state and when it changed (ms), kept across restarts. Only for agents
+    // whose core reports no `since` (older remote cores).
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
     this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
     if (!this.pendingPins.length) localStorage.removeItem("pins");
@@ -140,11 +141,13 @@ export default class Agents extends View {
     cx.timer.every(30000, (cx) => cx.notify());
   }
 
-  // Stamps agents whose state changed. Done and idle count as one: looking at a
-  // finished agent turns done into idle, and looking isn't the agent doing anything.
+  // Stamps agents whose state changed, for agents with no `since`. Done and idle count as one:
+  // looking at a finished agent turns done into idle, and looking isn't the agent doing anything.
+  // The core's `since` follows the same rule.
   track(list, now) {
     let dirty = false;
     for (const a of list) {
+      if (a.since != null) continue;
       const s = a.status === "done" ? "idle" : a.status;
       if (this.changed[a.address]?.s === s) continue;
       this.changed[a.address] = { s, at: now };
@@ -178,7 +181,8 @@ export default class Agents extends View {
   }
 
   since(a) {
-    return this.changed[a.address]?.at ?? 0;
+    // XH: the core's time is the same on every Mac and survives restarts. Ours is the fallback.
+    return a.since ?? this.changed[a.address]?.at ?? 0;
   }
 
   rank(a) {

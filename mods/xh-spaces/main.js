@@ -85,8 +85,14 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
-    // XH: cmd-n (keys.json "xh-spaces.new") lands here.
-    cx.spawn(async (cx) => { for (;;) { if (await nextCommand() === "new") this.newSpace(undefined, cx); } });
+    // XH: cmd-n (keys.json "xh-spaces.new") and the palette entries in mod.json land here.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "new") this.newSpace(undefined, cx);
+        else if (c === "worktree" || c === "stack") this.openWorktree(c);
+      }
+    });
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -119,6 +125,14 @@ export default class Spaces extends View {
   // XH: a new space on this computer asks for its folder first. Without one, Herdr starts it in the focused terminal's
   // folder and records that as the space's folder for good. The picker only browses this computer, so another machine gets
   // a typed path (xh-space-folder). `machine` undefined: the focused space's machine, as Herdr does for clicks.
+  // XH: the palette's Worktree… and Stack…, for the shown space, as the + menu opens them.
+  openWorktree(action) {
+    const space = spaces().find(s => s.active);
+    if (!space) return;
+    if (action === "stack") openOverlay({ mod: "xh-worktree", kind: "dialog", modal: true, width: 560, height: 580, props: { space: space.id, action: "stack", tick: true } });
+    else openOverlay({ mod: "xh-worktree", kind: "dialog", width: 560, height: 480, props: { space: space.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } });
+  }
+
   newSpace(machine, cx) {
     const on = machine === undefined ? spaces().find(s => s.active)?.machine ?? null : machine;
     if (on) { openOverlay({ mod: "xh-space-folder", kind: "dialog", width: 420, height: 170, props: { machine: on } }); return; }

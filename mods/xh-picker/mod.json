@@ -11,5 +11,16 @@
   "cloned_from": {
     "name": "picker",
     "version": "0.1.16"
-  }
+  },
+  "palette": [
+    {
+      "title": "Go to tab…",
+      "command": "mod.open",
+      "args": {
+        "name": "xh-picker"
+      },
+      "group": "XH",
+      "words": "switch recent"
+    }
+  ]
 }

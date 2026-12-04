@@ -1,1 +1,20 @@
-{ "place": "none", "title": "Markdown", "overlay": { "kind": "dialog", "width": 600, "height": 480 } }
+{
+  "place": "none",
+  "title": "Markdown",
+  "overlay": {
+    "kind": "dialog",
+    "width": 600,
+    "height": 480
+  },
+  "palette": [
+    {
+      "title": "Open a Markdown doc…",
+      "command": "mod.open",
+      "args": {
+        "name": "xh-md-picker"
+      },
+      "group": "XH",
+      "words": "reader docs md"
+    }
+  ]
+}

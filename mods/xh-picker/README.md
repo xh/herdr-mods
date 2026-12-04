@@ -23,10 +23,12 @@ Not a block. It opens as a popup overlay (see `mod.json`).
 
 `"cmd-p": "mod.open:xh-picker"`
 
+The command palette also lists it as "Go to tab…".
+
 ## Settings
 
 None.
 
 ## Checked on
 
-Herdr 0.1.18.
+Herdr 0.1.20.

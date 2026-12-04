@@ -2,7 +2,7 @@
 
 ## What it does
 
-The agents list, cloned from Herdr's `agents` mod, drawn as a tree. Each agent row has two lines: the space (or session) and the branch, which always shows. Sub-terminals and Hoist dev servers hang under the agent that started them, with a status square. Header buttons fold all, show only active agents, show only this computer's agents, and flip between Priority and Grouped by space. Worktree spaces wear their repo's mark.
+The agents list, cloned from Herdr's `agents` mod, drawn as a tree. Each agent row has two lines: the space (or session) and the branch, which always shows. Sub-terminals and Hoist dev servers hang under the agent that started them, with a status square. Header buttons fold all, show only active agents, show only this computer's agents, and flip between Priority and Grouped by space. Worktree spaces wear their repo's mark. An agent's age and the Priority order use the core's `since`, so both Macs agree. Agents from older cores, which send no `since`, fall back to times this mod records itself.
 
 ## Needs
 
@@ -30,4 +30,4 @@ None in `user/`.
 
 ## Checked on
 
-Herdr 0.1.18.
+Herdr 0.1.20.

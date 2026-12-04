@@ -33,7 +33,7 @@ macOS, Linux, Windows app with remote core. Git runs on each space's machine (`o
 
 ## Checked on
 
-Herdr 0.1.18.
+Herdr 0.1.20.
 
 ## Layout
 
@@ -42,6 +42,8 @@ Drop-in for the shipped `spaces` mod: `{ "mod": "xh-spaces" }` in the sidebar.
 ## Suggested keys
 
 `"cmd-n": "xh-spaces.new"`
+
+The command palette lists New space…, Worktree… and Stack… (mod commands `xh-spaces.new`, `xh-spaces.worktree`, `xh-spaces.stack`). Worktree and Stack need `xh-worktree`.
 
 ## Settings
 

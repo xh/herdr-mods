@@ -28,7 +28,7 @@ Drop-in for the shipped `tabs` mod: `{ "mod": "xh-tabs" }` in the tab bar block.
 
 ## Suggested keys
 
-None of its own. The Review button matches `cmd-r` bound to `{ "command": "layout.toggle", "args": { "id": "review" } }`.
+None of its own. The Review button matches `cmd-r` bound to `{ "command": "layout.toggle", "args": { "id": "review" } }`. The command palette lists the same toggle as "Toggle Review panel".
 
 ## Settings
 
@@ -36,4 +36,4 @@ None.
 
 ## Checked on
 
-Herdr 0.1.18.
+Herdr 0.1.20.

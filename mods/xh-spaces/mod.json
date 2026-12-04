@@ -4,5 +4,25 @@
   "cloned_from": {
     "name": "spaces",
     "version": "0.1.15"
-  }
+  },
+  "palette": [
+    {
+      "title": "New space…",
+      "command": "xh-spaces.new",
+      "group": "XH",
+      "words": "folder project"
+    },
+    {
+      "title": "Worktree…",
+      "command": "xh-spaces.worktree",
+      "group": "XH",
+      "words": "git branch checkout open create delete"
+    },
+    {
+      "title": "Stack…",
+      "command": "xh-spaces.stack",
+      "group": "XH",
+      "words": "repos agents worktrees"
+    }
+  ]
 }

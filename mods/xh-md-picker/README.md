@@ -23,10 +23,12 @@ Not a block. It opens as a dialog (see `mod.json`).
 
 `"cmd-shift-m": "mod.open:xh-md-picker"`
 
+The command palette also lists it as "Open a Markdown doc…".
+
 ## Settings
 
 None.
 
 ## Checked on
 
-Herdr 0.1.18.
+Herdr 0.1.20.
