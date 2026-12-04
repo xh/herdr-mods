@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { LOGIN, viaLogin } from "../mods/xh-worktree/login.js";
 
-test("xh-servers' login.js is a copy of xh-worktree's", () => {
-  assert.equal(readFileSync("mods/xh-servers/login.js", "utf8"), readFileSync("mods/xh-worktree/login.js", "utf8"));
+test("xh-servers' and xh-agents' login.js are copies of xh-worktree's", () => {
+  for (const m of ["xh-servers", "xh-agents"]) assert.equal(readFileSync(`mods/${m}/login.js`, "utf8"), readFileSync("mods/xh-worktree/login.js", "utf8"), m);
 });
 
 for (const shell of ["/bin/bash", "/bin/zsh"].filter(existsSync)) {

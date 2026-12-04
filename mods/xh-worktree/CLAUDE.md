@@ -82,7 +82,7 @@ Bash. Runs hoist-ai's setup-worktree script for this mod.
 - `--plugin` prints the user-scope install path, or exits 1 when there is none.
 - `--claude` (with or without `--open`) warns when there is no user-scope install. Claude in a new worktree would then have no xh skills.
 - `--open` sends stderr through `tee` so the run stays visible. If any line starts with `WARNING:`, the terminal stays open after the new space opens.
-- `--open` starts the new space's terminal with `hc run --bg --keep --outlive-parent --json --cwd <path> --label herdr.space=<sp + 32 hex> --label herdr.tab=<tb + 32 hex>` on this machine's core. `--outlive-parent`, since this terminal closes when done. With `--claude`, the terminal runs `$SHELL -ilc '"$@"; exec "$0" -il' $SHELL claude [-n N] [TASK]`, so the shell stays after Claude exits.
+- `--open` starts the new space's terminal with `hc run --bg --keep --no-parent --no-notify --json --cwd <path> --label herdr.space=<sp + 32 hex> --label herdr.tab=<tb + 32 hex>` on this machine's core. `--no-parent`: a space of its own, not a child of this tab, so it outlives the tab and hc never types notes about it into the tab's shell. With `--claude`, the terminal runs `$SHELL -ilc '"$@"; exec "$0" -il' $SHELL claude [-n N] [TASK]`, so the shell stays after Claude exits.
 - `--focus-token T`: adds `--label xh.focus=T`, unless `--no-focus`.
 - Member flags, for a driver that opens several worktrees (used by `xh-stack.mjs`, after `--open`):
   - `--name N`: with `--claude`, starts `claude -n N`.
@@ -108,4 +108,4 @@ Node. Runs a stack for the Stack dialog (`stack.js`). Takes one JSON argument: `
 - Checkouts: after each member, it pairs the new worktree with each one made before it in this run, in both directions. `checkoutId` (`stack-model.js`, tested) decides: a worktree gets `xh-checkouts set <id> <other worktree> --dir <itself>` for each npm package it lists (dependencies, devDependencies or peerDependencies; an app's `client-app/package.json`, else the root one). `hoist-core` pairs with apps only (`build.gradle` and `client-app/package.json`), since only an app's `settings.gradle` reads the file. An app is never a library. A failure warns and the tab stays open. A `join` pairs only the new members with each other, and the lead note asks the lead to do the rest. `XH_CHECKOUTS_BIN` overrides the path, for tests.
 - On success it kills its own terminal (`HC_TERMINAL_ID`), unless a member warned. Then the tab stays open.
 - Needs Node 22.7 or later: `stack-model.js` loads as ESM only through module type detection.
-- Run it from a login shell (`zsh -ilc`), like `xh-worktree`. Tests: `tests/xh-stack-driver.test.mjs`.
+- Run it from the login shell (`login.js` `LOGIN`), like `xh-worktree`. Tests: `tests/xh-stack-driver.test.mjs`.

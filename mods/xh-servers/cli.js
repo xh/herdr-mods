@@ -2,7 +2,7 @@
 //
 // XH: exec's PATH has no nvm, above all on a remote core, and xh-server needs node and starts
 // pnpm. One login shell per machine (login.js) gives PATH, node, home and where the two commands
-// are. Later calls run node directly with that PATH: a shell per status poll would add ~0.5s.
+// are. Later calls run the command directly with that PATH: a shell per status poll would add ~0.5s.
 
 import { exec } from "herdr";
 import { viaLogin } from "./login.js";
@@ -36,10 +36,11 @@ export function cliEnv(owner, on = null) {
   return owner.cliEnv[key];
 }
 
-// Call as cli(this, ...) from a view.
+// Call as cli(this, ...) from a view. The command runs itself: its shebang finds node on PATH, and
+// a pnpm, asdf, mise or volta shim works too.
 export async function cli(owner, cmd, args, timeout = 30000, on = null) {
   const env = await cliEnv(owner, on);
-  return exec("/usr/bin/env", [`PATH=${env.path}`, env.node, env.bin[cmd], ...args], { timeout, on });
+  return exec("/usr/bin/env", [`PATH=${env.path}`, env.bin[cmd], ...args], { timeout, on });
 }
 
 // The one line a failed command says, without its program name.

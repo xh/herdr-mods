@@ -3,6 +3,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { square } from "./square.js";
+import { LOGIN } from "./login.js";
 import { serversByOwner, serverName, isInline, crashed } from "./servers.js";
 import { agents, terminals, panes, focused, spaces, run, hc, home, notify, theme, shared, setShared, setAgentOrder, window, layout } from "herdr";
 
@@ -217,13 +218,17 @@ export default class Agents extends View {
 
   // XH: a server's live log (xh-server logs -f) in a peek. One hidden hc terminal per server,
   // found again by name, so a second click reuses it. It follows the log across restarts.
+  // XH: on the servers' machine (shared xh-servers' machine, null: this computer), through the
+  // login shell so nvm's node is found (login.js).
   openLog(cx, { stack, proc }) {
     const name = `xh-log-${serverName(stack, proc)}`;
-    const open = terminals().find((k) => k.name === name && k.state === "live" && !k.address.includes("/"));
+    const on = shared("xh-servers")?.machine ?? null;
+    const here = (a) => (on ? a.startsWith(`${on}/`) : !a.includes("/"));
+    const open = terminals().find((k) => k.name === name && k.state === "live" && here(k.address ?? ""));
     if (open) return this.peek(open.address);
     cx.spawn(async () => {
-      const r = await hc(["run", "--bg", "--json", "--name", name, "--cwd", home(), "--",
-        "zsh", "-ilc", 'exec xh-server logs "$1" -f -n 200 --dir "$2"', "zsh", proc, stack.root]);
+      const r = await hc(["run", "--bg", "--json", "--name", name, ...(on ? ["--on", on] : ["--cwd", home()]), "--",
+        ...LOGIN, "xh-server", "logs", proc, "-f", "-n", "200", "--dir", stack.root]);
       let addr = null;
       try { addr = JSON.parse(r.stdout)?.address; } catch {}
       if (addr) this.peek(addr);

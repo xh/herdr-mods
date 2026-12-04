@@ -105,10 +105,11 @@ if [[ $code -ne 0 || ! -d "$path" ]]; then
 fi
 # XH: open through this machine's own core. Herdr turns a terminal labelled with a space id it
 # doesn't know into a new space (unnamed, so it follows the checkout and nests under its repo).
-# A space id it knows gets a new tab. --outlive-parent, since this terminal closes when done.
+# A space id it knows gets a new tab. --no-parent: it's a space of its own, not a child of this
+# tab, so it outlives it and hc never types notes about it into this tab's shell.
 hex() { od -An -tx1 -N16 /dev/urandom | tr -d ' \n'; }
 if [[ -n "$into" ]]; then space=${into##*/}; else space="sp$(hex)"; fi
-cmd=(hc run --bg --keep --outlive-parent --json --cwd "$path" --label "herdr.space=$space" --label "herdr.tab=tb$(hex)")
+cmd=(hc run --bg --keep --no-parent --no-notify --json --cwd "$path" --label "herdr.space=$space" --label "herdr.tab=tb$(hex)")
 [[ -n "$token" ]] && (( ! nofocus )) && cmd+=(--label "xh.focus=$token")
 if (( claude )); then
     # Claude in the login shell, which stays open after Claude exits, as in a Herdr tab.

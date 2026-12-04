@@ -40,8 +40,13 @@ test("nothing happens for tokens this window didn't ask for, or spaces not shown
   assert.deepEqual(focusMatches([], [term("t3", { "xh.focus": "k", "herdr.space": "spL" })], spaces), []);
 });
 
-test("a tab not shown yet still moves to the space", () => {
+test("a tab not shown yet waits, keeping the token", () => {
   const hits = focusMatches([{ token: "k" }], [term("t3", { "xh.focus": "k", "herdr.space": "spL", "herdr.tab": "tbX" })], spaces);
+  assert.deepEqual(hits, []);
+});
+
+test("without a tab label, the space alone", () => {
+  const hits = focusMatches([{ token: "k" }], [term("t3", { "xh.focus": "k", "herdr.space": "spL" })], spaces);
   assert.deepEqual(hits, [{ token: "k", space: "spL", tab: null }]);
 });
 

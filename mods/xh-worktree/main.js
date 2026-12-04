@@ -10,7 +10,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, exec, home, appHome, shared, setShared, readTextFile } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, exec, home, appHome, shared, setShared, readTextFile, window } from "herdr";
 import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout, devServers } from "./git.js";
 import { serversNote } from "./hoist.js";
 import { parse, readRefs, pickRows } from "./rows.js";
@@ -58,7 +58,9 @@ export default class Worktree extends View {
     this.inputFocused = true;
     this.input.on("focus", (_e, cx) => { this.inputFocused = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.inputFocused = false; cx.notify(); });
-    this.scripted = true; // XH: whether the xh-worktree helper is on the space's machine (checked for remotes)
+    // XH: whether the xh-worktree helper is on the space's machine (checked for remotes). A local
+    // space in the Windows app has no bash, so it keeps the plain `git worktree add`.
+    this.scripted = !(!this.on && window()?.platform === "windows");
     this.config = {}; // user/xh-worktree/config.json: remoteDir, node
     this.handle = cx.focus_handle();
     this.handle.focus(); // the root is mounted from the first frame: keep the keyboard here while loading

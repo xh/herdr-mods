@@ -42,7 +42,7 @@ test("member flags: a new space through hc run, with name, task, stay and print"
   assert.equal(r.status, 0, r.stderr);
   const l = runOf(r);
   assert.ok(l, JSON.stringify(r.lines));
-  for (const f of ["--bg", "--keep", "--outlive-parent", "--json"]) assert.ok(opts(l).includes(f), f);
+  for (const f of ["--bg", "--keep", "--no-parent", "--no-notify", "--json"]) assert.ok(opts(l).includes(f), f);
   assert.equal(opts(l)[opts(l).indexOf("--cwd") + 1], wt);
   assert.match(label(l, "herdr.space"), /^sp[0-9a-f]{32}$/);
   assert.match(label(l, "herdr.tab"), /^tb[0-9a-f]{32}$/);

@@ -10,7 +10,7 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, Scrollbar, ScrollHandle } from "gpui-base";
-import { run, props, closeOverlay, spaces, panes, terminals, agents, exec, home, appHome, shared, setShared, readTextFile } from "herdr";
+import { run, props, closeOverlay, spaces, panes, terminals, agents, exec, home, appHome, shared, setShared, readTextFile, window } from "herdr";
 import { git, checkouts, spaceOf, place, repoOf, problem, warnings, WAIT, tilde, STATUS, submodules, lostCommits, removeCheckout, devServers } from "./git.js";
 import { serversNote } from "./hoist.js";
 import { parse, readRefs } from "./rows.js";
@@ -255,6 +255,8 @@ export class StackState {
     if (joining && leadless(j.members)) return `Stack ${name} has no lead: a run stopped early. Close its agent tabs, then run it again.`;
     if (!ticked.length) return joining ? "Tick a repo to add." : "Tick at least one repo.";
     if (joining && !j.lead) return "Mark the lead first.";
+    // XH: the helpers need bash and node, which a local space in the Windows app doesn't have.
+    if (!this.on && window()?.platform === "windows") return "Stacks run on a space's machine with bash: open this from a space on your Linux or macOS machine.";
     await this.ready;
     if (!this.driver) return "Could not find the remote home folder.";
     if (this.stale) return `xh-stack.mjs on ${this.on} is out of date. Update herdr-mods there.`;

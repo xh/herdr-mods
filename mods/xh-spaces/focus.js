@@ -19,7 +19,10 @@ export function focusMatches(pending, terms, spaces) {
     const pre = slash > 0 ? t.address.slice(0, slash + 1) : "";
     const space = spaces?.find((s) => s.id === pre + l["herdr.space"]);
     if (!space) continue;
-    const tab = l["herdr.tab"] && (space.tabs ?? []).some((x) => x.id === pre + l["herdr.tab"]) ? pre + l["herdr.tab"] : null;
+    // A new tab in a space already shown can lag its terminal: wait for it, or the window would
+    // land on the space's old tab with the token spent.
+    const tab = l["herdr.tab"] ? pre + l["herdr.tab"] : null;
+    if (tab && !(space.tabs ?? []).some((x) => x.id === tab)) continue;
     out.push({ token, space: space.id, tab });
     want.delete(token);
   }
