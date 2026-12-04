@@ -8,7 +8,7 @@ Context menus, cloned from Herdr's `menu` mod. The space menu adds Icon… (open
 
 ## Needs
 
-- Mods: `xh-spaces` opens it. `xh-icon-picker`, `xh-group-picker`. Optional: `xh-worktree`. Draws icons from `xh-icon-picker` and Herdr's shipped `workspace-chrome`.
+- Mods: `xh-spaces` opens it. `xh-icon-picker`, `xh-group-picker`. Optional: `xh-worktree`. Its items hide when `xh-spaces` finds it missing (shared `xh-spaces.worktreeMod`). Draws icons from `xh-icon-picker` and Herdr's shipped `workspace-chrome`.
 - Shared keys: reads and writes `space.colors` (Next color).
 - Block ids: none. Opened by name as an overlay: `xh-menu` (public API).
 - Programs: `git`, run on the space's machine, to tell a worktree from a main checkout.

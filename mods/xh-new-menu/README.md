@@ -8,7 +8,7 @@ The + menu, cloned from Herdr's `new-menu` mod: a terminal, an agent from the in
 
 ## Needs
 
-- Mods: `xh-spaces` (New space). Optional: `xh-worktree` (Worktree and Stack items). Herdr's shipped `workspace-chrome` for icons. `xh-tabs` opens it from its + button.
+- Mods: `xh-spaces` (New space). Optional: `xh-worktree` (Worktree and Stack items, hidden when `xh-spaces` finds it missing: shared `xh-spaces.worktreeMod`). Herdr's shipped `workspace-chrome` for icons. `xh-tabs` opens it from its + button.
 - Shared keys: sets `xh-spaces.newSpace`. Keeps the last agent list per machine in `new-menu.agents`.
 - Block ids: none. Opened by name as an overlay: `xh-new-menu` (public API).
 - Programs: none.

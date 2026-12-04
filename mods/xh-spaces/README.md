@@ -15,7 +15,7 @@ The spaces sidebar, cloned from Herdr's `spaces` mod. It adds:
 
 ## Needs
 
-- Mods: the rest of the spaces bundle. Herdr's shipped `workspace-chrome` for icons. Optional: `xh-worktree` (the + menu's Worktree and Stack items).
+- Mods: the rest of the spaces bundle. Herdr's shipped `workspace-chrome` for icons. Optional: `xh-worktree` (the + menu's Worktree and Stack items). It checks for `mods/xh-worktree/mod.json` every minute and writes the answer to shared `xh-spaces.worktreeMod`, which the menus read to hide worktree items. It also moves the window to a space `xh-worktree`'s helper opened, when this window asked for it (shared `xh-worktree.focus`, see `focus.js`).
 - Shared keys (public API):
   - `space.colors`: space id to a theme color name or `#rrggbb`. Written here, read by `xh-tabs`, `xh-pane`, `xh-agents`, `xh-picker` and `xh-menu`.
   - `xh.spaceIcons`: space name to icon. Set by `xh-icon-picker`, saved here.

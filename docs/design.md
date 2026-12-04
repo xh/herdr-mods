@@ -24,6 +24,8 @@ Facts that shape the design:
 - With a Windows app and a remote core, there is no app home on the remote machine. Mod folders exist only on Windows.
 - On Windows, `exec` in a local space has git but no `sh`.
 - Remote cores can be older than the app's own core.
+- A remote core may have no route back to the app's core (a Windows app with a Linux workspace has none). Work on the remote side that must open a space does it through its own core: `hc run` with Herdr's `herdr.space` and `herdr.tab` labels makes a new space in every window connected to that core. See `docs/superpowers/specs/2026-12-03-remote-core-design.md`.
+- Helpers that need node, pnpm or other version-managed tools run through the login shell (`$SHELL -ilc`, bash or zsh).
 - Locked-down Windows desktops may have only Windows PowerShell 5.1, block unsigned `.ps1` files, have no GPU, and intercept TLS, which can break a mod's `fetch`.
 - Some installs lag behind the latest Herdr release.
 
