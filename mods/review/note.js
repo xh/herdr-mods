@@ -4,7 +4,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
-import { props, closeOverlay, theme, shared, setShared, settings } from "herdr";
+import { props, closeOverlay, theme, shared, setShared, settings, window } from "herdr";
 
 const all = () => shared("review.comments") ?? {};
 
@@ -18,7 +18,7 @@ export default class Note extends View {
     // taller, and the line being typed ends up clipped.
     this.input = TextareaState.new({ value: this.existing?.text ?? "", placeholder: "Leave a comment", rows: 3 });
     this.input.set_auto_grow(3, 8);
-    // Ctrl+Enter (submit's secondary) saves and sends this one comment to the agent.
+    // Cmd+Enter on macOS, Ctrl+Enter elsewhere (submit's secondary) saves and sends this one comment to the agent.
     // Enter saves, Ctrl+Enter (secondary) saves and sends, Shift+Enter is a new line.
     this.input.on("submit", (e) => { if (e?.secondary) this.save(true); else if (!e?.shift) this.save(false); });
     this.input.focus();
@@ -71,7 +71,7 @@ export default class Note extends View {
         .child(div().flex_1())
         .child(this.button("rn-cancel", "Cancel", "Esc", { fg: t.foreground }, t, () => closeOverlay(p.overlay)))
         .child(this.button("rn-save", this.existing ? "Update" : "Save", "Enter", { fg: t.foreground, border: t.border }, t, () => this.save(false)))
-        .child(this.button("rn-send", "Send", "Ctrl+Enter", { wash: t.accent, icon: "mods/review/send.svg" }, t, () => this.save(true))));
+        .child(this.button("rn-send", "Send", window()?.platform === "macos" ? "Cmd+Enter" : "Ctrl+Enter", { wash: t.accent, icon: "mods/review/send.svg" }, t, () => this.save(true))));
   }
 
   // A button with the key that does the same under it (a blank line when none, so the row stays aligned).
