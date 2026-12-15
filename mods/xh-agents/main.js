@@ -5,7 +5,8 @@ import { v_flex, h_flex } from "gpui-base";
 import { square } from "./square.js";
 import { LOGIN } from "./login.js";
 import { serversByOwner, serverName, isInline, crashed } from "./servers.js";
-import { agents, terminals, panes, focused, spaces, run, hc, home, notify, theme, shared, setShared, setAgentOrder, window, layout } from "herdr";
+import { stackIndex, orderMembers } from "./stacks.js";
+import { agents, terminals, panes, focused, spaces, run, hc, home, notify, theme, shared, setShared, setAgentOrder, window, layout, openOverlay } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -56,12 +57,14 @@ const kidStatus = (k, listed) => {
   const s = listed.get(k.address) ?? k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
+// XH: three sorts. The header button cycles through them, each tooltip naming the next.
 const SORTS = [
-  { id: "priority", label: "Priority", icon: "clock" },
-  { id: "grouped", label: "Grouped by space", icon: "layers" },
+  { id: "priority", label: "Sorted by priority", icon: "clock" },
+  { id: "grouped", label: "Grouped by space", icon: "folder" },
+  { id: "stacks", label: "Grouped by stack", icon: "layers" },
 ];
-// XH: two sorts, so the header button flips between them in one click.
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
+const nextSort = (s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length];
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
@@ -128,6 +131,15 @@ function repoOf(id, name, names) {
   if (!r?.linked) return { repo: null, iconName: name };
   const repo = (r.main && names.get(r.main)) || r.repo;
   return { repo, iconName: repo };
+}
+
+// XH: a stack's right-click menu (xh-menu): add a repo, tear down. Both open xh-worktree's Stack
+// dialog from one of the stack's open spaces (the lead's if open).
+function stackMenu(stack) {
+  const open = new Set(spaces().map((s) => s.id));
+  const id = [stack.leadSpace, ...stack.repoOf.keys()].find((x) => x && open.has(x));
+  if (!id) return notify({ title: "No open space for this stack", level: "error" });
+  openOverlay({ mod: "xh-menu", kind: "popup", width: 200, height: 340, props: { tab: "stack", target: { id, stack: stack.name } } });
 }
 
 export default class Agents extends View {
@@ -333,7 +345,31 @@ export default class Agents extends View {
     const hiddenIdle = activeOnly ? list.filter((a) => !a.pinned && rankOf(a) <= RANK.idle).length : 0;
     if (activeOnly) list = list.filter((a) => a.pinned || rankOf(a) > RANK.idle);
     const pinned = list.filter((a) => a.pinned);
-    const rest = list.filter((a) => !a.pinned);
+    let rest = list.filter((a) => !a.pinned);
+    // XH: grouped by stack. Each stack's agents, lead's space first, then the rest ("Unstacked").
+    const names = new Map(spaces().map((s) => [s.id, s.name]));
+    const byStack = sort.id === "stacks";
+    let stackGroups = [];
+    let loose = rest;
+    this.stackRows = new Map();
+    if (byStack) {
+      const idx = stackIndex(all, spaces(), shared("xh.spaceRepos") ?? {});
+      const role = new Map(all.filter((k) => k.labels?.["xh.stack"]).map((k) => [k.address, k.labels["xh.stack.role"]]));
+      const found = new Map(idx.stacks.map((s) => [s.key, []]));
+      loose = [];
+      for (const a of rest) {
+        const k = idx.spaceStack.get(a.space);
+        if (k) found.get(k).push(a);
+        else loose.push(a);
+      }
+      stackGroups = idx.stacks.filter((s) => found.get(s.key).length).map((s) => {
+        const repoName = (id) => s.repoOf.get(id) ?? repoOf(id, names.get(id) ?? "", names).repo ?? names.get(id) ?? "";
+        const members = orderMembers(s, found.get(s.key), repoName, (addr) => role.has(addr));
+        for (const a of members) this.stackRows.set(a.address, { repo: repoName(a.space), lead: role.get(a.address) === "lead" });
+        return { id: `stk-${s.key}`, stack: s, label: s.name, status: null, members };
+      });
+      rest = [...stackGroups.flatMap((g) => g.members), ...loose];
+    }
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
 
@@ -397,8 +433,7 @@ export default class Agents extends View {
       if (detail.get(a.address) == null && seen[`${a.space_name}\u0000`] > 1) detail.set(a.address, label(a));
     }
 
-    const names = new Map(spaces().map((s) => [s.id, s.name]));
-    const mark = (id, name) => spaceMark(t, id, name, repoOf(id, name, names).iconName);
+    const mark =(id, name) => spaceMark(t, id, name, repoOf(id, name, names).iconName);
     // "repo › space" for a worktree space, else the space's name.
     const crumbs = (id, name) => { const { repo } = repoOf(id, name, names); return repo ? [repo, name] : [name]; };
     // XH: clipped, so a label squeezed to nothing hides its icon too instead of drawing it over the time.
@@ -464,7 +499,15 @@ export default class Agents extends View {
       // XH: the second line, in every sort: smaller and dim, indented to the top line's label.
       const secondLine = () => h_flex().w_full().h(16).min_w(0).pl(19).gap(10).items_center();
       let top, bottom = null;
-      if (full) {
+      const inStack = !isPinned && this.stackRows.get(a.address);
+      if (inStack) {
+        // XH: a stack member. Top: the space's mark and its repo, a star on the stack's lead.
+        // Below: the session. No branch: every member is on the stack's branch.
+        top = topLine(mark(a.space, a.space_name || label(a)), [
+          ...(inStack.lead ? [div().flex_none().text_color(t.accent).child("★")] : []),
+          div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(inStack.repo)]);
+        bottom = secondLine().child(secondary(t, ["session"], session).ml(0));
+      } else if (full) {
         // Top: the space as breadcrumbs (repo › worktree) after its repo's mark.
         // Below: the session and the branch, each led by an icon, one label when they read the same.
         const path = a.space_name ? crumbs(a.space, a.space_name) : [label(a)];
@@ -517,11 +560,17 @@ export default class Agents extends View {
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
     // space are next to each other in agents(), so neighbours make a group.
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
-    for (const a of rest) {
+    // XH: by stack, the stacks first, then an "Unstacked" section over the other spaces' groups.
+    if (byStack) {
+      groups.push(...stackGroups);
+      if (loose.length && stackGroups.length) groups.push({ id: "unstacked", label: "Unstacked", section: true, status: null, members: loose });
+    }
+    const parent = byStack && stackGroups.length ? "unstacked" : null;
+    for (const a of byStack ? loose : rest) {
       const r = rankOf(a) || RANK.idle;
       const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
-      else groups.push({ id, space: byPriority ? null : a.space, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
+      else groups.push({ id, parent, space: byPriority ? null : a.space, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
     }
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
@@ -544,8 +593,12 @@ export default class Agents extends View {
           open ? this.folded.add(g.id) : this.folded.delete(g.id);
           cx.notify();
         })
+        .when(Boolean(g.stack), (el) => el.on_mouse_down("right", () => stackMenu(g.stack)))
         .when(Boolean(g.space), (el) => el.child(mark(g.space, g.label)))
-        .child(div().truncate().text_color(t[g.status] ?? t.dim).child(g.space ? crumbs(g.space, g.label).join(" \u203a ") : g.label))
+        // XH: a stack's header: the stack icon and its name, a machine tag when it lives elsewhere.
+        .when(Boolean(g.stack), (el) => el.child(svg("mods/workspace-chrome/layers.svg").size(13).flex_none().text_color(t.muted)))
+        .child(div().truncate().text_color(g.stack ? t.foreground : (t[g.status] ?? t.dim)).child(g.space ? crumbs(g.space, g.label).join(" \u203a ") : g.label))
+        .when(Boolean(g.stack?.machine), (el) => el.child(div().text_size(10).text_color(t.dim).child(g.stack.machine)))
         .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(div().flex_1())
         .when(!open, (el) => el
@@ -561,7 +614,12 @@ export default class Agents extends View {
     };
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      : groups.flatMap((g) => {
+        // XH: a folded "Unstacked" section hides its space groups; the section has no rows of its own.
+        if (g.parent && this.folded.has(g.parent)) return [];
+        if (g.section) return [header(g)];
+        return [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))];
+      });
 
     return v_flex()
       .size_full()
@@ -617,8 +675,8 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
-                .on_click(() => setShared("agents.sort", sort.id === "priority" ? "grouped" : "priority"))
-                .tooltip(sort.id === "priority" ? "Sorted by priority. Click to group by space." : "Grouped by space. Click to sort by priority.")
+                .on_click(() => setShared("agents.sort", nextSort(sort).id))
+                .tooltip(`${sort.label}. Click for ${nextSort(sort).label.toLowerCase()}.`)
                 .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
               ),
             ),

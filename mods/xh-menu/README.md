@@ -4,7 +4,7 @@ This mod is part of the spaces bundle: `xh-spaces`, `xh-menu`, `xh-icon-picker`,
 
 ## What it does
 
-Context menus, cloned from Herdr's `menu` mod. The space menu adds Icon… (opens `xh-icon-picker`), Next color, Group… (opens `xh-group-picker`) and worktree items (open `xh-worktree`).
+Context menus, cloned from Herdr's `menu` mod. The space menu adds Icon… (opens `xh-icon-picker`), Next color, Group… (opens `xh-group-picker`) and worktree items (open `xh-worktree`). The stack menu, opened from a stack in `xh-agents`, adds a repo to the stack or tears it down.
 
 ## Needs
 

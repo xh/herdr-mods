@@ -1,5 +1,5 @@
 // Context menus (Herdr's items, plus for spaces: Icon… opens xh-icon-picker, Next color, Group… opens xh-group-picker). Opened as a popup with
-// props { tab: "pane" | "tab" | "space" | "global", target }.
+// props { tab: "pane" | "tab" | "space" | "stack" | "global", target }.
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
 // a command "worktree" opens the worktree dialog instead.
 
@@ -96,6 +96,12 @@ function items(p, git) {
         ["Close", "space.close", { id: tg.id }],
       ];
     }
+    // XH: a stack's header in xh-agents. Target: { id: a space in the stack, stack: its name }.
+    case "stack":
+      return [
+        ["Add repo to stack…", "worktree", { space: tg.id, action: "stack", name: tg.stack }],
+        ["Tear down stack…", "worktree", { space: tg.id, action: "stack", name: tg.stack, teardown: true }],
+      ];
     default:
       return [
         ["New space", "space.new", {}],
