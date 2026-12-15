@@ -28,6 +28,25 @@ function spaceColors() {
   if (changed) setShared("space.colors", kept);
   return kept;
 }
+// XH: a space's mark, as the spaces sidebar and agents list draw it: its icon (shared
+// "xh.spaceIcons", by space name) in its color, else its letter on a tile of that color.
+// A worktree space wears its repo's icon: its main checkout's space name, from xh-spaces'
+// shared "xh.spaceRepos", else the repo folder name.
+function iconName(w) {
+  const r = (shared("xh.spaceRepos") ?? {})[w.id];
+  if (!r?.linked) return w.name;
+  return (r.main && spaces().find((s) => s.id === r.main)?.name) || r.repo || w.name;
+}
+function spaceMark(t, w) {
+  const fill = spaceColor(t, w);
+  const icons = shared("xh.spaceIcons") ?? {};
+  const v = icons[iconName(w)] ?? icons[w.name];
+  const box = h_flex().size(16).flex_none().items_center().justify_center();
+  if (v) return box.text_color(fill).child(v.startsWith("lucide:")
+    ? svg(`mods/xh-icon-picker/lucide/${v.slice(7)}.svg`).size(15)
+    : svg(`mods/xh-icon-picker/solid/${v}.svg`).size(14));
+  return box.rounded(4).bg(fill).text_size(9.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
+}
 function spaceColor(t, p) {
   if (p.name === "~") return t.dim;
   const c = spaceColors()[p.id] ?? PROJECT_COLORS[0];
@@ -180,7 +199,7 @@ export default class Picker extends View {
         .on_click(() => this.go(r))
         .child(this.glyph(t, r.ctx.status))
         // Rows from all spaces are mixed, so each carries its space's mark and name.
-        .child(h_flex().size(16).flex_none().rounded(4).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(9.5).font_bold().text_color("#ffffff").child([...r.w.name][0]?.toUpperCase() ?? "?"))
+        .child(spaceMark(t, r.w))
         .child(div().flex_none().max_w(160).truncate().text_color(t.muted).child(r.w.name))
         .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).when(here, (d) => d.font_semibold()).child(r.ctx.name))
         .when(here, (el) => el.child(div().text_size(11).text_color(t.dim).child("here")))

@@ -6,8 +6,8 @@ A "Go to" picker, cloned from Herdr's `picker` mod. Every tab is in one list, mo
 
 ## Needs
 
-- Mods: `xh-tabs` for the recent order (without it, tabs fall back to space order). Herdr's shipped `workspace-chrome` for icons.
-- Shared keys: reads `xh-tabs.recent`. Reads and writes `space.colors` (assigns a color to a space that has none, the same way `xh-spaces` does).
+- Mods: `xh-tabs` for the recent order (without it, tabs fall back to space order). Optional: `xh-icon-picker` (space icons; without it a space shows its letter) and `xh-spaces` (repo facts, so a worktree wears its repo's icon). Herdr's shipped `workspace-chrome` for icons.
+- Shared keys: reads `xh-tabs.recent`, `xh.spaceIcons` and `xh.spaceRepos` (each row's space icon). Reads and writes `space.colors` (assigns a color to a space that has none, the same way `xh-spaces` does).
 - Block ids: none. It opens as an overlay: `mod.open:xh-picker`.
 - Programs: none. Lists machines through `hc machine ls`.
 
