@@ -143,7 +143,7 @@ export default class Spaces extends View {
 
   newSpace(machine, cx) {
     const on = machine === undefined ? spaces().find(s => s.active)?.machine ?? null : machine;
-    if (on) { openOverlay({ mod: "xh-space-folder", kind: "dialog", width: 420, height: 170, props: { machine: on } }); return; }
+    if (on) { openOverlay({ mod: "xh-space-folder", kind: "dialog", width: 460, height: 420, props: { machine: on } }); return; }
     cx.spawn(async () => {
       const folder = await pickFolder({ prompt: "New space" });
       if (folder) run("space.new", { folder, machine: "" });
