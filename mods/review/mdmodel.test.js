@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./testing.js";
-import { columnWidths, parse, pieces, plain, resolveLink, runs } from "./mdmodel.js";
+import { columnWidths, parse, pieces, plain, resolveLink, runs, splitFrontmatter } from "./mdmodel.js";
 
 const inline = (md) => runs(parse(md)[0].tokens);
 
@@ -78,5 +78,36 @@ describe("resolveLink", () => {
 describe("soft breaks", () => {
   test("become spaces", () => {
     expect(inline("one **two**\nthree")).toEqual([{ text: "one " }, { bold: true, text: "two" }, { text: " three" }]);
+  });
+});
+
+describe("splitFrontmatter", () => {
+  test("no frontmatter", () => {
+    expect(splitFrontmatter("# Title\n\nText")).toEqual({ fields: null, body: "# Title\n\nText" });
+    expect(splitFrontmatter("Intro\n---\nmore")).toEqual({ fields: null, body: "Intro\n---\nmore" });
+    expect(splitFrontmatter("---\nname: x\nno close").fields).toBeNull();
+  });
+
+  test("simple keys", () => {
+    const r = splitFrontmatter("---\nname: xh-curate\ndescription: Does a thing: well.\n---\n\n# Title\n");
+    expect(r.fields).toEqual([{ key: "name", value: "xh-curate" }, { key: "description", value: "Does a thing: well." }]);
+    expect(r.body).toBe("\n# Title\n");
+  });
+
+  test("quotes, CRLF, BOM and ... close", () => {
+    const r = splitFrontmatter("\uFEFF---\r\ntitle: \"Hi: there\"\r\nalt: 'x'\r\n...\r\nBody");
+    expect(r.fields).toEqual([{ key: "title", value: "Hi: there" }, { key: "alt", value: "x" }]);
+    expect(r.body).toBe("Body");
+  });
+
+  test("lists and block scalars join their key", () => {
+    const r = splitFrontmatter("---\ntags:\n  - a\n  - b\ndesc: >\n  one\n  two\n---\n");
+    expect(r.fields).toEqual([{ key: "tags", value: "a, b" }, { key: "desc", value: "one two" }]);
+  });
+
+  test("parse puts a frontmatter token first, and no heading", () => {
+    const tokens = parse("---\nname: x\n---\n\n# Title\n");
+    expect(tokens[0]).toEqual({ type: "frontmatter", fields: [{ key: "name", value: "x" }] });
+    expect(tokens.filter((t) => t.type === "heading").length).toBe(1);
   });
 });

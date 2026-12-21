@@ -57,6 +57,7 @@ class Renderer {
           .child(div().w(3).flex_none().rounded(2).bg(t.border))
           .child(v_flex().flex_1().min_w(0).gap(8).children(this.blocks(tk.tokens, width - 15)));
       case "code": return this.code(tk);
+      case "frontmatter": return this.frontmatter(tk);
       case "table": return this.table(tk, width);
       case "hr": return div().h(1).my(4).bg(t.border);
       case "html": return div().font_family(this.ctx.codeFont).text_size(this.ctx.fs - 1).text_color(t.dim).child(tk.text.trimEnd());
@@ -93,6 +94,15 @@ class Renderer {
     return v_flex().gap(tk.loose ? 8 : 3).children(tk.items.map((item, i) => h_flex().items_start().gap(6)
       .child(h_flex().w(tk.ordered ? 24 : 16).flex_none().justify_end().child(marker(item, i)))
       .child(v_flex().flex_1().min_w(0).gap(6).children(this.blocks(item.tokens, width - 30)))));
+  }
+
+  // Frontmatter fields as a quiet key/value box.
+  frontmatter(tk) {
+    const t = this.t;
+    return v_flex().px(12).py(8).gap(4).rounded(6).border(1).border_color(t.border).bg(t.surface).text_size(this.ctx.fs - 2)
+      .children(tk.fields.map((f) => h_flex().items_start().gap(12)
+        .child(div().flex_none().w(96).truncate().font_family(this.ctx.codeFont).text_color(t.dim).child(f.key))
+        .child(div().flex_1().min_w(0).text_color(t.muted).child(f.value || " "))));
   }
 
   code(tk) {

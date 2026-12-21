@@ -6,7 +6,6 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, ScrollHandle, Slider, SliderState, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { props, theme, run, exec, home, notify, agents, panes, spaces, focused, shared, setShared, readTextFile, watchFolder } from "herdr";
 import { resolveLink } from "./links.js";
-import { splitFrontmatter } from "./frontmatter.js";
 import { splitLines, makeComment, reanchor, formatMessage } from "./review/review.js";
 import { MONO, agentLabel, button, gutter, commentBox, commentCard, reviewPanel, targetList } from "./review/review-ui.js";
 // XH: md/ is a verbatim copy of the review mod's renderer (markdown.js, mdmodel.js, highlight.js, vendor/marked).
@@ -108,7 +107,6 @@ export default class Reader extends View {
     this.text = cached?.text ?? null;
     this.lines = cached?.lines ?? [];
     this.tokens = cached?.tokens ?? null;
-    this.front = cached?.front ?? null;
     this.error = file ? null : "No file given.";
     this.token = {};
     if (this.mark && this.mark.file !== file) this.resetBox();
@@ -140,10 +138,8 @@ export default class Reader extends View {
       if (!error) {
         await new Promise((done) => cx.timer.after(0, done));
         if (token !== this.token) return;
-        const { fields, body } = splitFrontmatter(text);
-        this.front = fields;
-        this.tokens = parse(body);
-        this.cache.set(file, { text: this.text, lines: this.lines, tokens: this.tokens, front: this.front });
+        this.tokens = parse(text);
+        this.cache.set(file, { text: this.text, lines: this.lines, tokens: this.tokens });
       }
       this.syncMd();
       if (!error) {
@@ -218,16 +214,6 @@ export default class Reader extends View {
     if (this.mdSent && Object.keys(md).every((k) => this.mdSent[k] === md[k])) return;
     this.mdSent = md;
     this.mdView.set_props({ ...md, token: (tk) => codeToken(tk, theme()), onLink: (href, cx) => this.follow(href, cx) });
-  }
-
-  // XH: YAML frontmatter as a quiet key/value box above the doc. Marked would read it as a heading.
-  // Indented 24px to line up with MarkdownView's own padding.
-  frontBox(t) {
-    return v_flex().id("rd-front").mx(24).mt(8).mb(4).px(12).py(8).gap(4).rounded(6)
-      .border(1).border_color(t.border).bg(t.surface).text_size(12.5)
-      .children(this.front.map((f, i) => h_flex().id(`rd-front-${i}`).items_start().gap(12)
-        .child(div().flex_none().w(96).truncate().font_family(MONO).text_color(t.dim).child(f.key))
-        .child(div().flex_1().min_w(0).text_color(t.muted).child(f.value || " "))));
   }
 
   // ---- Docs (the reader's own tabs) ----
@@ -803,7 +789,6 @@ export default class Reader extends View {
       body = div().id(`rd-scroll-${this.file}`).flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.doc.mdScroll)
         .child(v_flex().id("rd-md").w_full().when(!fit, (el) => el.max_w(px)).mx_auto().px(8).py(8)
           .on_size_change((size, cx) => { this.mdWidth = size.width; this.syncMd(); })
-          .when(Boolean(this.tokens && this.front?.length), (el) => el.child(this.frontBox(t)))
           .child(this.mdView));
     }
     return v_flex().id("reader").size_full().min_h(0).bg(t.background).text_color(t.foreground)
