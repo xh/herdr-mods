@@ -1,0 +1,18 @@
+{
+  "hash": "e05af272b58a",
+  "sets": {
+    "lucide": {
+      "head": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"{vb}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",
+      "chunks": [
+        "lucide-svg-e05af272b58a-0.json"
+      ]
+    },
+    "solid": {
+      "head": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{vb}\">",
+      "chunks": [
+        "solid-svg-e05af272b58a-0.json",
+        "solid-svg-e05af272b58a-1.json"
+      ]
+    }
+  }
+}

@@ -6,6 +6,7 @@ import { square } from "./square.js";
 import { LOGIN } from "./login.js";
 import { serversByOwner, serverName, isInline, crashed } from "./servers.js";
 import { stackIndex, orderMembers } from "./stacks.js";
+import { iconPath, isLucide } from "./icon-path.js";
 import { agents, terminals, panes, focused, spaces, run, hc, home, notify, theme, shared, setShared, setAgentOrder, window, layout, openOverlay } from "herdr";
 
 function find(node, id) {
@@ -111,10 +112,9 @@ function spaceMark(t, id, name, iconName = name) {
   const fill = c.startsWith("#") ? c : (MARK[c] ?? t[c] ?? t.accent);
   const icons = shared("xh.spaceIcons") ?? {};
   const v = icons[iconName] ?? icons[name];
+  const path = iconPath(shared("xh.iconDir"), v);
   const box = h_flex().size(13).flex_none().items_center().justify_center();
-  if (v) return box.text_color(fill).child(v.startsWith("lucide:")
-    ? svg(`mods/xh-icon-picker/lucide/${v.slice(7)}.svg`).size(13)
-    : svg(`mods/xh-icon-picker/solid/${v}.svg`).size(12));
+  if (path) return box.text_color(fill).child(svg(path).size(isLucide(v) ? 13 : 12));
   return box.rounded(3).bg(fill).text_size(8.5).font_bold().text_color("#ffffff").child([...iconName][0]?.toUpperCase() ?? "?");
 }
 const treeLines = (t, lines, h, mid) => h_flex().h_full().flex_none().children(lines.map((l) => treeCol(t, l, h, mid)));

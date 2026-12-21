@@ -19,6 +19,7 @@ The spaces sidebar, cloned from Herdr's `spaces` mod. It adds:
 - Shared keys (public API):
   - `space.colors`: space id to a theme color name or `#rrggbb`. Written here, read by `xh-tabs`, `xh-pane`, `xh-agents`, `xh-picker` and `xh-menu`.
   - `xh.spaceIcons`: space name to icon. Set by `xh-icon-picker`, saved here.
+  - `xh.iconDir`: the folder of unpacked icons, `user/xh-icon-picker/<hash>`. Set here once `xh-icon-picker`'s bundles are unpacked. Read by `xh-agents`, `xh-picker` and `xh-icon-picker`. `xh.iconUnpack` marks which copy is unpacking.
   - `xh.spaceGroups`: `{ groups, repos }`. Set by `xh-group-picker`, saved here.
   - `xh.spaceRepos`: space id to `{ repo, main, linked }`. Read by `xh-agents` and `xh-group-picker`.
   - `xh-spaces.newSpace`: `xh-new-menu` sets it to ask for a new space.

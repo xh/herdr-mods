@@ -7,11 +7,13 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, appHome, readTextFile, writeTextFile, notify, pickFolder, nextCommand } from "herdr";
+import { spaces, machines, panes, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, appHome, readTextFile, writeTextFile, notify, pickFolder, nextCommand, checking } from "herdr";
 import * as fs from "fs/promises";
 import { parseGroups, byGroup, visible, keyOf } from "./groups.js";
 import { syncedPath, saveText } from "./paths.js";
 import { FOCUS, focusMatches, withoutTokens } from "./focus.js";
+import { iconPath, isLucide } from "./icon-path.js";
+import { ensureIcons, dropOldIcons, DONE } from "./icon-cache.js";
 
 // XH: whether xh-worktree is installed (true, false; undefined until checked). xh-menu and
 // xh-new-menu read it to hide worktree items, since they open that mod by name.
@@ -67,10 +69,8 @@ const loud = (status) => status === "blocked" || status === "done";
 // A value is "lucide:<name>" (outline) or a bare Font Awesome Solid name.
 const spaceIcon = (name) => {
   const v = (shared("xh.spaceIcons") ?? {})[name];
-  if (!v) return null;
-  return v.startsWith("lucide:")
-    ? { path: `mods/xh-icon-picker/lucide/${v.slice(7)}.svg`, size: 16 }
-    : { path: `mods/xh-icon-picker/solid/${v}.svg`, size: 15 };
+  const path = iconPath(shared("xh.iconDir"), v);
+  return path && { path, size: isLucide(v) ? 16 : 15 };
 };
 
 // XH: the cyan xh-pane gives a remote pane's header, so another machine's spaces read as "away" here too.
@@ -123,10 +123,47 @@ export default class Spaces extends View {
     this.synced = {};
     this.loadSynced("xh.spaceIcons", ICONS, parseIcons, cx);
     this.loadSynced("xh.spaceGroups", GROUPS, parseGroups, cx);
+    this.unpackIcons(cx);
+    // A deploy can land new bundles without reloading this mod, or reload it before they arrive.
+    cx.timer.every(30000, (cx) => this.unpackIcons(cx));
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
+  }
+
+  // XH: unpack xh-icon-picker's icon bundles into user/xh-icon-picker/<hash>/ (icon-cache.js), then share that folder
+  // as `xh.iconDir`. This copy lives on, unlike the picker. Skipped under `herdr-app check`, which hpull runs on every
+  // deploy. A copy that starts unpacking later takes over (`xh.iconUnpack`), so a reload or second window doesn't race.
+  // Runs at start and every 30s: the quick path reads only icons.json and the done-marker.
+  unpackIcons(cx) {
+    if (checking() || this.unpacking) return;
+    this.unpacking = true;
+    const home = appHome();
+    const token = `${Date.now()}-${Math.random()}`;
+    let mine = false;
+    const claimed = () => {
+      if (!mine) { setShared("xh.iconUnpack", token); mine = true; }
+      return shared("xh.iconUnpack") === token;
+    };
+    cx.spawn(async (cx) => {
+      // A saved folder that is gone (user/ cleared) would draw blank icons: show letters until the unpack is done.
+      const was = shared("xh.iconDir");
+      if (was && !(await fs.exists(`${home}/${was}/${DONE}`).catch(() => false))) setShared("xh.iconDir", null);
+      const io = { readTextFile, writeFile: fs.writeFile, mkdir: fs.mkdir, exists: fs.exists };
+      let dir = null;
+      try { dir = await ensureIcons(io, home, claimed); } catch (e) { console.log(`xh-spaces: icons not unpacked yet: ${e}`); }
+      if (mine && shared("xh.iconUnpack") === token) setShared("xh.iconUnpack", null);
+      this.unpacking = false;
+      if (!dir) return;
+      if (shared("xh.iconDir") !== dir) setShared("xh.iconDir", dir);
+      if (this.iconDir === dir) return;
+      this.iconDir = dir;
+      // Later, so nothing still drawing an old version's path loses its file mid-frame.
+      cx.timer.after(60000, (cx) => cx.spawn(async () => {
+        await dropOldIcons({ readdir: fs.readdir, unlink: fs.unlink, rmdir: fs.rmdir }, home, dir);
+      }));
+    });
   }
 
   // XH: a new space on this computer asks for its folder first. Without one, Herdr starts it in the focused terminal's

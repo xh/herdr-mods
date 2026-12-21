@@ -115,9 +115,9 @@ function items(p, git) {
 }
 
 function menuIcon(command) {
-  if (command === "xh-icon") return "mods/xh-icon-picker/solid/icons.svg";
-  if (command === "xh-color") return "mods/xh-icon-picker/lucide/palette.svg";
-  if (command === "xh-group") return "mods/xh-icon-picker/lucide/folder.svg";
+  if (command === "xh-icon") return "mods/xh-menu/icons.svg";
+  if (command === "xh-color") return "mods/xh-menu/palette.svg";
+  if (command === "xh-group") return "mods/xh-menu/folder.svg";
   const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? "panel-right" : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }

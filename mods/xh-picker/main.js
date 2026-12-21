@@ -7,6 +7,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
+import { iconPath, isLucide } from "./icon-path.js";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
@@ -41,10 +42,9 @@ function spaceMark(t, w) {
   const fill = spaceColor(t, w);
   const icons = shared("xh.spaceIcons") ?? {};
   const v = icons[iconName(w)] ?? icons[w.name];
+  const path = iconPath(shared("xh.iconDir"), v);
   const box = h_flex().size(16).flex_none().items_center().justify_center();
-  if (v) return box.text_color(fill).child(v.startsWith("lucide:")
-    ? svg(`mods/xh-icon-picker/lucide/${v.slice(7)}.svg`).size(15)
-    : svg(`mods/xh-icon-picker/solid/${v}.svg`).size(14));
+  if (path) return box.text_color(fill).child(svg(path).size(isLucide(v) ? 15 : 14));
   return box.rounded(4).bg(fill).text_size(9.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
 }
 function spaceColor(t, p) {
