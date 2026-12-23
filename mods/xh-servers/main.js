@@ -11,16 +11,16 @@
 
 import { View, div, image } from "gpui-kit";
 import { square } from "./square.js";
-import { stacksToShow, isInline, inRecord, needsRestart, crashed, procOf, HOIST_LIBS, PROCS } from "./servers.js";
+import { stacksToShow, isInline, inRecord, needsRestart, crashed, lanUrls, procOf, HOIST_LIBS, PROCS } from "./servers.js";
 import { cli, cliEnv, why } from "./cli.js";
 import { h_flex, v_flex } from "gpui-base";
 import { spaces, focused, theme, exec, home, appHome, shared, setShared, openOverlay, closeOverlay, props, notify, readTextFile, window } from "herdr";
 
 const TITLE = { rsbuild: "Rsbuild", grails: "Grails" };
 const title = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
-// XH: a process's tags (External, Agent login) go on a line under its row, so they never push the
+// XH: a process's tags (External, LAN, Agent login) go on a line under its row, so they never push the
 // row's buttons out of the popup.
-const hasTags = (s, p) => Boolean(s[p].external || s[p].agentLogin);
+const hasTags = (s, p) => Boolean(s[p].external || s[p].agentLogin || (p === "rsbuild" && lanUrls(s)));
 const TAG_LINE = 22; // the tag line's 18px plus the card's 4px gap
 const activeSpace = () => spaces().find(s => s.active);
 // XH: the stacks shown are the focused space's machine's (null: this computer), for the folder of
@@ -161,6 +161,9 @@ export default class XhServers extends View {
     const mine = list[0]?.root === data?.root ? list[0] : null;
     const others = mine ? list.slice(1) : list;
     const proc = (s, p) => h_flex().gap(5).items_center().child(dot(t, s[p], 8, isInline(s, p))).child(TITLE[p]);
+    // XH: anyone on the network can reach a LAN server, so the bar says so too.
+    const lan = (s) => lanUrls(s) && div().id(`${s.root}-bar-lan`).flex_none().px(4).rounded(3).bg(t.accent + "26")
+      .text_size(9.5).text_color(t.accent).child("LAN").tooltip(["On the local network:", ...lanUrls(s)].join("\n"));
     const root = h_flex().id("xh-servers").size_full().px(14).gap(14).items_center().justify_end()
       .bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
       .cursor_pointer().hover(s => s.text_color(t.foreground))
@@ -175,12 +178,14 @@ export default class XhServers extends View {
     }
     if (!list.length) return root.child(div().text_color(t.dim).child("No Servers"));
     return root
-      .when(Boolean(mine), el => el
+      .when(Boolean(mine), el => el.child(h_flex().flex_none().gap(14).items_center()
         .child(div().text_color(t.foreground).child(title(mine.app)))
-        .child(proc(mine, "rsbuild")).child(proc(mine, "grails")))
-      .children(others.map(s => h_flex().gap(4).items_center()
+        .child(proc(mine, "rsbuild").when(Boolean(lan(mine)), e => e.child(lan(mine)))).child(proc(mine, "grails"))))
+      // XH: with more stacks than fit, the others get cut off, never this space's own.
+      .child(h_flex().min_w(0).gap(14).items_center().overflow_hidden().children(others.map(s => h_flex().flex_none().gap(4).items_center()
         .child(div().pr(2).child(title(s.app)))
-        .child(dot(t, s.rsbuild, 7, isInline(s, "rsbuild"))).child(dot(t, s.grails, 7, isInline(s, "grails")))));
+        .child(dot(t, s.rsbuild, 7, isInline(s, "rsbuild"))).child(dot(t, s.grails, 7, isInline(s, "grails")))
+        .when(Boolean(lan(s)), el => el.child(lan(s))))));
   }
 
   // ---- Popup --------------------------------------------------------------------------------
@@ -215,6 +220,24 @@ export default class XhServers extends View {
       .child(list.length ? plural(list.length, "checkout") : "Checkouts");
   }
 
+  // Rsbuild started with --lan: its likeliest URL for a phone. A click copies it, and the tooltip
+  // lists the rest.
+  lanTag(t, s) {
+    const urls = lanUrls(s);
+    if (!urls) return null;
+    const el = div().id(`${s.root}-lan`).flex_none().px(5).rounded(3).bg(t.accent + "26").text_size(10.5).text_color(t.accent);
+    if (!urls.length) return el.child("LAN: no network").tooltip("Started with --lan, but this machine has no network address.");
+    return el.cursor_pointer().hover(st => st.bg(t.accent + "40"))
+      .tooltip([`Click to copy ${urls[0]}`, ...(urls.length > 1 ? ["Also at:", ...urls.slice(1)] : [])].join("\n"))
+      .on_click((_e, cx) => {
+        cx.write_to_clipboard(urls[0]);
+        this.copied = urls[0];
+        cx.notify();
+        cx.timer.after(2000, (cx) => { this.copied = null; cx.notify(); });
+      })
+      .child(this.copied === urls[0] ? `Copied ${urls[0]}` : `LAN ${urls[0]}`);
+  }
+
   procRow(t, s, p) {
     const e = s[p], busy = this.busy[`${s.root}|${p}`] ?? this.busy[`${s.root}|both`];
     const id = `${s.root}-${p}`;
@@ -247,9 +270,11 @@ export default class XhServers extends View {
       .child(div().flex_1())
       .children(controls);
     if (!hasTags(s, p)) return row;
+    const lan = p === "rsbuild" ? this.lanTag(t, s) : null;
     // Indented to line up with the process name: the 8px dot plus the 8px gap.
     const tags = h_flex().h(18).pl(16).gap(6).items_center().overflow_hidden()
       .when(Boolean(e.external), el => el.child(tag(`${id}-external`, "External", t.dim)))
+      .when(Boolean(lan), el => el.child(lan))
       // XH: a throwaway server for agents (xh-server --agent-login): flag it, so nobody takes it for the real stack.
       .when(Boolean(e.agentLogin), el => el.child(tag(`${id}-agent-login`, "Agent login", t.accent)
         .tooltip(`Throwaway server: ${e.agentLogin.note ?? "app's agent settings"}. Log in as ${e.agentLogin.user} / ${e.agentLogin.password}. Restart keeps it.`)));

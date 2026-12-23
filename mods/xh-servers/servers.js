@@ -41,6 +41,19 @@ export function needsRestart(s, p) {
 export const crashed = (e) =>
   e?.state === "stopped" && e.exitCode != null && e.exitCode !== 0 && !e.stoppedByRequest;
 
+// Rsbuild's URLs for a phone or another device, likeliest first. Null unless it runs with --lan.
+// XH: the CLI lists every address the machine has. Tailscale's (100.64.0.0/10) works only for a
+// device on the tailnet, and a .1 is usually a network this machine hosts itself, such as a VM bridge.
+export function lanUrls(s) {
+  const urls = s?.rsbuild?.lanUrls;
+  if (!urls) return null;
+  const rank = (url) => {
+    const [a, b, , d] = url.split(/[/:]+/)[1].split(".").map(Number);
+    return d === 1 ? 2 : a === 100 && b >= 64 && b < 128 ? 1 : 0;
+  };
+  return [...urls].sort((x, y) => rank(x) - rank(y));
+}
+
 // Owner (the XH_SERVER_OWNER that started it) -> [{stack, proc}], for servers that are up or crashed.
 // XH: an owner is a terminal id on the servers' machine. For a remote machine (data.machine), it
 // gets that machine's prefix, so it matches the agent's address as Herdr shows it ("studio/t7").

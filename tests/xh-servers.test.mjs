@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  stacksToShow, isInline, inRecord, needsRestart, crashed, serversByOwner, serverName,
+  stacksToShow, isInline, inRecord, needsRestart, crashed, serversByOwner, serverName, lanUrls,
 } from "../mods/xh-servers/servers.js";
 
 const proc = (o = {}) => ({
@@ -88,6 +88,22 @@ test("serversByOwner: a remote machine's owners carry its prefix", () => {
 test("serverName: app, process and port", () => {
   assert.equal(serverName(stack(), "grails"), "toolbox-grails");
   assert.equal(serverName(stack({ rsbuild: proc({ port: 3002 }) }), "rsbuild"), "toolbox-rsbuild-3002");
+});
+
+test("lanUrls: null unless Rsbuild runs with --lan", () => {
+  assert.equal(lanUrls(stack()), null); // an older CLI has no lanUrls
+  assert.equal(lanUrls(stack({ rsbuild: proc({ state: "running", lanUrls: null }) })), null);
+  // On, but this machine has no network address.
+  assert.deepEqual(lanUrls(stack({ rsbuild: proc({ state: "running", lanUrls: [] }) })), []);
+});
+
+test("lanUrls: LAN addresses first, then Tailscale, then networks this machine hosts", () => {
+  const urls = ["http://192.168.64.1:3002", "http://100.115.1.95:3002", "http://10.0.0.21:3002", "http://10.0.0.22:3002"];
+  const s = stack({ rsbuild: proc({ state: "running", lanUrls: urls }) });
+  assert.deepEqual(lanUrls(s), [urls[2], urls[3], urls[1], urls[0]]);
+  // 100.x outside 100.64.0.0/10 is an ordinary address.
+  const t = stack({ rsbuild: proc({ state: "running", lanUrls: ["http://100.64.0.9:3000", "http://100.20.0.9:3000"] }) });
+  assert.deepEqual(lanUrls(t), ["http://100.20.0.9:3000", "http://100.64.0.9:3000"]);
 });
 
 test("xh-agents holds an exact copy of servers.js", () => {

@@ -13,7 +13,8 @@ A status bar block: the current space's Hoist server stack. Data and actions go 
   - When a running process's checkouts differ from the file, the dialog offers Restart, and the popup's Restart becomes the primary button.
   - The dialog polls `status --json --dir <root>` into its own state, not shared, so it keeps the stack when nothing in it runs.
 - Pure helpers are in `servers.js`, tested by `tests/xh-servers.test.mjs`.
+- LAN: Rsbuild started with `--lan` (status `lanUrls`) gets a "LAN" mark in the bar and a tag with its URL in the popup, for opening the app on a phone. A click copies the URL, and the tooltip lists the machine's other addresses. `lanUrls` in `servers.js` puts Tailscale and self-hosted networks (VM bridges) last. A bare URL redirects to `/app/`. The popup can't turn it on: use `xh-server restart rsbuild --lan`.
 - An "Agent login" chip marks Grails started with `--agent-login`. Its tooltip gives the login. The popup can't start one: agents do that.
 - An orphan stack (its folder is gone) shows "(folder gone)" and only Stop.
 - `square.js` and `servers.js` are master copies. xh-agents holds copies (mods can't import across folders): after editing, copy them to `mods/xh-agents/` and keep `square.js`'s `mods/xh-agents/inline-` path there. A test checks that `servers.js` matches.
-- The bar block is 360px wide in the example layout, so "Toolbox ▢ Rsbuild ▢ Grails" plus one other stack fits.
+- The bar block is 360px wide in the example layout, so "Toolbox ▢ Rsbuild ▢ Grails" plus one other stack fits. A LAN mark plus two others needs about 460px. When they don't fit, the others are cut off, never the current space's stack.

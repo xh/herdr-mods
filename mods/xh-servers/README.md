@@ -2,7 +2,7 @@
 
 ## What it does
 
-A status bar block for the Hoist dev servers on the focused space's machine: one square per process (Rsbuild, Grails) showing stopped, starting, running, stopping or crashed. A click opens a popup to start, stop and restart the stack, open the app, and manage local library checkouts (`xh-checkouts`). It shares the status as `xh-servers`, so `xh-agents` can show servers under the agent that started them.
+A status bar block for the Hoist dev servers on the focused space's machine: one square per process (Rsbuild, Grails) showing stopped, starting, running, stopping or crashed. A click opens a popup to start, stop and restart the stack, open the app, and manage local library checkouts (`xh-checkouts`). A server started with `xh-server --lan` shows a "LAN" mark, and its URL for a phone in the popup (click to copy). It shares the status as `xh-servers`, so `xh-agents` can show servers under the agent that started them.
 
 ## Needs
 
@@ -35,4 +35,4 @@ None.
 
 ## Checked on
 
-Herdr 0.1.18.
+Herdr 0.1.21.
