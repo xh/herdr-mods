@@ -2,14 +2,91 @@
 
 import { marked } from "./vendor/marked.esm.js";
 
+// XH: Herdr's JS engine retries a failed "^" pattern at every later position, so each block rule that doesn't match
+// scans the rest of the doc. On a long doc that takes many seconds. Sticky patterns fail at once and match the same
+// text. marked never resets lastIndex, hence the wrapper.
+function anchored(re) {
+  const sticky = new RegExp(re.source, re.flags + "y");
+  const at0 = (fn) => (s) => { sticky.lastIndex = 0; return sticky[fn](s); };
+  return { exec: at0("exec"), test: at0("test") };
+}
+const blockRules = marked.Lexer.rules.block.gfm;
+for (const [name, re] of Object.entries(blockRules)) {
+  if (re instanceof RegExp && re.source.startsWith("^") && !/[gmy]/.test(re.flags)) blockRules[name] = anchored(re);
+}
+
 /**
  * Block tokens of `text`, GitHub-flavored. YAML frontmatter comes first as a {type: "frontmatter", fields} token:
  * marked has no support for it and would read it as text under a setext heading.
  */
 export function parse(text) {
+  const steps = parseSteps(text);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+/**
+ * parse() as a generator that yields between short steps and returns the tokens. Herdr kills a JS run that takes too
+ * long, so a caller with a long doc pauses between steps.
+ */
+export function* parseSteps(text) {
   const { fields, body } = splitFrontmatter(text);
-  const tokens = marked.lexer(body, { gfm: true });
-  return fields?.length ? [{ type: "frontmatter", fields }, ...tokens] : tokens;
+  const lexer = new marked.Lexer({ gfm: true });
+  // The two passes of marked's own lex(): blocks first, so inline text can use link definitions from anywhere.
+  let open = "";
+  for (const part of sections(body.replace(/\r\n|\r/g, "\n"))) {
+    lexer.blockTokens(open + part, lexer.tokens);
+    open = takeOpenBlock(lexer.tokens);
+    yield;
+  }
+  if (open) lexer.blockTokens(open, lexer.tokens);
+  for (const { src, tokens } of lexer.inlineQueue) {
+    lexer.inlineTokens(src, tokens);
+    yield;
+  }
+  return fields?.length ? [{ type: "frontmatter", fields }, ...lexer.tokens] : lexer.tokens;
+}
+
+/** Text cut before headings that follow a blank line, into parts of at least `min` characters (the last may be shorter). */
+export function sections(text, min = 3000) {
+  const out = [];
+  let start = 0;
+  for (const m of text.matchAll(/\n[ \t]*\n(?=#{1,6}[ \t])/g)) {
+    const at = m.index + m[0].length;
+    if (at - start < min) continue;
+    out.push(text.slice(start, at));
+    start = at;
+  }
+  out.push(text.slice(start));
+  return out;
+}
+
+// The last block's source when it runs on past a cut, taken off `tokens` to be read again with the next section.
+// Only a code fence or an HTML block can hold a blank line and then a heading: marked says if this one does.
+function takeOpenBlock(tokens) {
+  let i = tokens.length - 1;
+  while (i >= 0 && tokens[i].type === "space") i--;
+  if (i < 0 || (tokens[i].type !== "code" && tokens[i].type !== "html")) return "";
+  const raw = tokens.slice(i).map((tk) => tk.raw).join("");
+  const probe = new marked.Lexer({ gfm: true }).blockTokens(`${raw}\n\n# x`, []);
+  if (probe[probe.length - 1].type === "heading") return "";
+  tokens.length = i;
+  return raw;
+}
+
+/** Block tokens grouped into runs of about `size` source characters, so a long doc can render a piece at a time. */
+export function chunks(tokens, size = 3000) {
+  const out = [];
+  let left = 0;
+  for (const tk of tokens) {
+    const n = tk.raw?.length ?? 0;
+    if (!out.length || left < n) { out.push([]); left = size; }
+    out[out.length - 1].push(tk);
+    left -= n;
+  }
+  return out;
 }
 
 // YAML frontmatter at the top of a doc.

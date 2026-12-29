@@ -10,7 +10,7 @@ import { splitLines, makeComment, reanchor, formatMessage } from "./review/revie
 import { MONO, agentLabel, button, gutter, commentBox, commentCard, reviewPanel, targetList } from "./review/review-ui.js";
 // XH: md/ is a verbatim copy of the review mod's renderer (markdown.js, mdmodel.js, highlight.js, vendor/marked).
 import { MarkdownView } from "./md/markdown.js";
-import { parse } from "./md/mdmodel.js";
+import { chunks, parseSteps } from "./md/mdmodel.js";
 
 const MAX = 1000000;
 // Proportional body text, so inline code and code blocks (monospace) stand out. Geist ships with Herdr.
@@ -18,6 +18,16 @@ const BODY_FONT = "Geist";
 const BODY_SIZE = 15;
 // MarkdownView pads its content 24px left and right, inside the reader's own 8px.
 const MD_PAD = 64;
+// It also pads 16px above and below, and leaves 12px between blocks. Stacked parts of one doc overlap to match.
+const MD_JOIN = 12 - 16 * 2;
+// XH: Herdr kills a JS run that takes too long (a render at about 50ms), without an error. So a doc is parsed in
+// runs of about this many ms, and rendered in parts.
+const SLICE = 10;
+// Source mode also draws in parts, each its own view. More lines than PART_LINES * PART_MAX make bigger parts, not more.
+const PART_LINES = 10, PART_MAX = 150;
+// Source lines to redraw per tick.
+const TICK_LINES = 100;
+const pause = (cx) => new Promise((done) => cx.timer.after(0, done));
 // A highlighted code-block token, colored like the review panel's.
 const codeToken = (tk, t) => {
   const el = div().flex_none().child(tk.text);
@@ -57,14 +67,32 @@ const noLigatures = (s) => s.replace(/([!-\/:-@\[-^`{-~])(?=[!-\/:-@\[-^`{-~])/g
 const dirname = (p) => p.slice(0, p.lastIndexOf("/")) || "/";
 const basename = (p) => p.slice(p.lastIndexOf("/") + 1);
 
+// Which lines are in a code fence, the fence lines included.
+const fencedLines = (lines) => {
+  let on = false;
+  return lines.map((l) => {
+    if (FENCE.test(l)) { on = !on; return true; }
+    return on;
+  });
+};
+
+// Some lines of the source view. props.rows() builds them.
+class SourcePart extends View {
+  init(props) { this.props = props; }
+  update(props) { this.props = props; }
+  render() { return v_flex().w_full().children(this.props.rows()); }
+}
+
 export default class Reader extends View {
   init(_props, cx) {
     this.on = props()?.on ?? null;
-    this.cache = new Map(); // file -> {text, lines, tokens}: switching docs shows the last text at once
-    // Rendered markdown is a child view, so this reader's frequent renders don't rebuild it.
-    // Its props change outside render only (syncMd): a render can't update a child.
+    // file -> {text, lines, fenced, parsed, chunks, views, source}: switching docs shows the last text at once.
+    // `parsed` is the text that `chunks` came from. `views` holds one MarkdownView per chunk.
+    // `source` holds the source view's parts: {view, key}.
+    // Rendered markdown is in child views, so this reader's frequent renders don't rebuild it.
+    // Their props change outside render only (syncMd): a render can't update a child.
+    this.cache = new Map();
     this.mdWidth = null;
-    this.mdView = cx.new(MarkdownView, {});
     this.restoreDocs(props()?.file ?? null);
     this.comments = this.restore();
     this.mark = null;       // {file, anchor, start, end}: lines picked for a new comment
@@ -106,11 +134,10 @@ export default class Reader extends View {
     this.publishTitle();
     this.text = cached?.text ?? null;
     this.lines = cached?.lines ?? [];
-    this.tokens = cached?.tokens ?? null;
     this.error = file ? null : "No file given.";
     this.token = {};
     if (this.mark && this.mark.file !== file) this.resetBox();
-    this.syncMd();
+    this.syncMd(cx);
     if (!file) return;
     this.load(cx);
     if (!this.on) this.watch(cx);
@@ -127,28 +154,49 @@ export default class Reader extends View {
         else if (text.length > MAX) text = text.slice(0, MAX) + "\n\n*File cut at 1,000,000 characters.*";
       } catch (e) { error = `Cannot read ${file}: ${e}`; }
       if (token !== this.token) return;
-      if (text === this.text && error === this.error && (error || this.tokens)) return;
+      if (text === this.text && error === this.error && (error || this.cache.get(file)?.parsed === text)) return;
+      const run = this.loadRun = {};
       this.text = error ? null : text;
       this.lines = error ? [] : splitLines(text);
       this.error = error;
-      if (error) this.cache.delete(file);
-      else this.cache.set(file, { text: this.text, lines: this.lines, tokens: null });
-      // Parse after a break: a long doc takes a while, and one long run gets the task killed.
-      this.tokens = null;
-      if (!error) {
-        await new Promise((done) => cx.timer.after(0, done));
-        if (token !== this.token) return;
-        this.tokens = parse(text);
-        this.cache.set(file, { text: this.text, lines: this.lines, tokens: this.tokens });
-      }
-      this.syncMd();
-      if (!error) {
+      if (error) this.forget(file, cx);
+      else {
+        const doc = this.cache.get(file) ?? { chunks: null, views: [], source: [] };
+        this.cache.set(file, Object.assign(doc, { text: this.text, lines: this.lines, fenced: fencedLines(this.lines), parsed: null }));
         this.reanchorFile(file, this.lines);
         this.reanchorMark(file, this.lines);
+        // Source mode can show now. Parsing a long doc takes a moment.
+        cx.notify();
+        const tokens = await this.parseSliced(text, cx, () => token === this.token && run === this.loadRun);
+        if (!tokens) return;
+        Object.assign(doc, { parsed: text, chunks: chunks(tokens) });
+        this.syncMd(cx);
       }
-      this.scrollToJump(cx);
       cx.notify();
     });
+  }
+
+  // The markdown tokens of `text`, or null once live() says the result is no longer wanted.
+  async parseSliced(text, cx, live) {
+    const steps = parseSteps(text);
+    for (;;) {
+      await pause(cx);
+      if (!live()) return null;
+      const until = Date.now() + SLICE;
+      do {
+        const { done, value } = steps.next();
+        if (done) return value;
+      } while (Date.now() < until);
+    }
+  }
+
+  // Drops a doc's cached text and views. The views go after the next render, which no longer shows them.
+  forget(file, cx) {
+    const doc = this.cache.get(file);
+    if (!doc) return;
+    this.cache.delete(file);
+    doc.synced = null; // stops a syncMd still adding views
+    cx.timer.after(100, () => [...doc.views, ...doc.source.map((p) => p.view)].forEach((v) => v.release()));
   }
 
   watch(cx) {
@@ -208,12 +256,32 @@ export default class Reader extends View {
     this.saveDocs();
   }
 
-  // Hands the current doc's parsed markdown and the measured width to the markdown view.
-  syncMd() {
-    const md = { tokens: this.tokens, width: Math.max(200, (this.mdWidth ?? 760) - MD_PAD), fontSize: BODY_SIZE, textFont: BODY_FONT };
-    if (this.mdSent && Object.keys(md).every((k) => this.mdSent[k] === md[k])) return;
-    this.mdSent = md;
-    this.mdView.set_props({ ...md, token: (tk) => codeToken(tk, theme()), onLink: (href, cx) => this.follow(href, cx) });
+  // Hands the current doc's parsed markdown and the measured width to its markdown views, one per tick.
+  // A newer call for the same doc takes over. On a reload the old parts stay up until replaced, so the
+  // scroll spot holds.
+  syncMd(cx) {
+    const doc = this.cache.get(this.file);
+    if (!doc?.chunks) return;
+    const list = doc.chunks, width = Math.max(200, (this.mdWidth ?? 760) - MD_PAD);
+    if (doc.synced?.list === list && doc.synced.width === width) return;
+    const sync = doc.synced = { list, width };
+    cx.spawn(async (cx) => {
+      for (let i = 0; i < list.length; i++) {
+        if (doc.synced !== sync) return;
+        doc.views[i] ??= cx.new(MarkdownView, {});
+        doc.views[i].set_props({
+          tokens: list[i], width, fontSize: BODY_SIZE, textFont: BODY_FONT,
+          token: (tk) => codeToken(tk, theme()), onLink: (href, cx) => this.follow(href, cx),
+        });
+        cx.notify();
+        await pause(cx);
+      }
+      if (doc.synced !== sync) return;
+      const extra = doc.views.splice(list.length);
+      if (!extra.length) return;
+      cx.notify();
+      cx.timer.after(100, () => extra.forEach((v) => v.release()));
+    });
   }
 
   // ---- Docs (the reader's own tabs) ----
@@ -275,7 +343,7 @@ export default class Reader extends View {
       return;
     }
     const wasCur = i === this.cur;
-    this.cache.delete(this.docs[i].file);
+    this.forget(this.docs[i].file, cx);
     this.docs.splice(i, 1);
     if (i < this.cur || this.cur >= this.docs.length) this.cur -= 1;
     this.saveDocs();
@@ -361,6 +429,7 @@ export default class Reader extends View {
     } else {
       this.setMark(this.file, line, line, line);
     }
+    this.flushSource(cx); // the box must be drawn to take the keyboard
     if (this.mark) this.box.focus();
     cx.notify();
   }
@@ -416,6 +485,7 @@ export default class Reader extends View {
     this.editing = c.id;
     this.mark = { file: c.file, anchor: c.start, start: c.start, end: c.end };
     this.box.set_value(c.text);
+    this.flushSource(cx);
     this.box.focus();
     cx.notify();
   }
@@ -477,9 +547,11 @@ export default class Reader extends View {
     this.panel = null;
     this.jumpTo = c.id;
     const open = this.docs.findIndex((d) => d.file === c.file);
-    if (c.file === this.file) this.scrollToJump(cx);
-    else if (open >= 0) this.switchTo(open, cx);
-    else this.go(c.file, cx);
+    // The next render brings the source parts up to date, then scrolls (syncSource).
+    if (c.file !== this.file) {
+      if (open >= 0) this.switchTo(open, cx);
+      else this.go(c.file, cx);
+    }
     cx.notify();
   }
 
@@ -546,39 +618,85 @@ export default class Reader extends View {
 
   // ---- Rendering ----
 
-  // The source view's scroll children, in order: lines, plus the box and cards after their last line.
-  sourceItems() {
-    const n = this.lines.length;
-    const after = new Map();
-    const put = (line, item) => {
-      const at = Math.min(Math.max(line, 1), n);
-      if (!after.has(at)) after.set(at, []);
-      after.get(at).push(item);
-    };
-    for (const c of this.comments) {
-      if (c.file === this.file && c.id !== this.editing) put(c.end, { kind: "card", c });
+  // ---- Source view parts ----
+
+  // The source view's parts for a doc: first and last line, and a key of everything their rows show.
+  // A part whose key changed needs a redraw.
+  sourceParts(file, doc) {
+    const n = doc.lines.length, size = Math.max(PART_LINES, Math.ceil(n / PART_MAX));
+    const mark = this.mark?.file === file ? this.mark : null;
+    const comments = this.comments.filter((c) => c.file === file);
+    const canSend = Boolean(this.targetAgent());
+    const at = (line) => Math.min(Math.max(line, 1), n);
+    const parts = [];
+    for (let from = 1; from <= n; from += size) {
+      const to = Math.min(n, from + size - 1);
+      const touches = (x) => at(x.start) <= to && at(x.end) >= from;
+      const key = JSON.stringify([to, n, comments.filter(touches),
+        mark && touches(mark) ? [mark.start, mark.end, this.editing, this.sending, canSend] : null]);
+      parts.push({ from, to, key });
     }
-    if (this.mark && this.mark.file === this.file) put(this.mark.end, { kind: "box" });
-    const items = [];
-    for (let i = 1; i <= n; i++) {
-      items.push({ kind: "line", n: i });
-      for (const extra of after.get(i) ?? []) items.push(extra);
-    }
-    return items;
+    return parts;
   }
 
-  // scroll_to_item scrolls only as far as needed, so a row below the view would land at the bottom.
-  // Go to the end first, then back up: the row then lands near the top.
+  staleParts(doc) {
+    return this.sourceParts(this.file, doc)
+      .map((p, i) => ({ ...p, i }))
+      .filter(({ i, key }) => doc.source[i]?.key !== key || doc.source[i].lines !== doc.lines);
+  }
+
+  // Redraws the source parts that changed, up to TICK_LINES lines. False when none did.
+  // Not for use in a render: a render can't update a child.
+  flushSource(cx) {
+    const file = this.file, doc = this.cache.get(file);
+    if (!doc || this.mode !== "source") return false;
+    const stale = this.staleParts(doc);
+    let lines = 0;
+    for (const { i, from, to, key } of stale) {
+      if (lines && lines + to - from + 1 > TICK_LINES) break;
+      lines += to - from + 1;
+      const part = doc.source[i] ??= { view: cx.new(SourcePart, { rows: () => [] }) };
+      Object.assign(part, { key, lines: doc.lines });
+      part.view.set_props({ rows: () => this.sourceRows(file, doc, from, to) });
+    }
+    if (stale.length) cx.notify();
+    return stale.length > 0;
+  }
+
+  // Called from render: brings the source parts up to date, a few per tick.
+  syncSource(cx, doc) {
+    if (this.syncingSource) return;
+    const count = this.sourceParts(this.file, doc).length;
+    if (!this.staleParts(doc).length && doc.source.length <= count && this.jumpTo === null) return;
+    this.syncingSource = true;
+    cx.timer.after(0, (cx) => cx.spawn(async (cx) => {
+      while (this.flushSource(cx)) await pause(cx);
+      this.syncingSource = false;
+      const doc = this.cache.get(this.file);
+      if (!doc || this.mode !== "source") return;
+      const extra = doc.source.splice(this.sourceParts(this.file, doc).length);
+      if (extra.length) {
+        cx.notify();
+        cx.timer.after(100, () => extra.forEach((p) => p.view.release()));
+      }
+      this.scrollToJump(cx);
+    }));
+  }
+
+  // Scrolls to the comment in jumpTo, once its part is drawn. Scrolling goes by part, so the line lands near the top.
+  // scroll_to_item scrolls only as far as needed, so a part below the view would land at the bottom.
+  // Go to the end first, then back up.
   scrollToJump(cx) {
-    if (this.jumpTo === null || this.mode !== "source" || this.text === null) return;
+    if (this.jumpTo === null) return;
     const target = this.comments.find((c) => c.id === this.jumpTo);
     this.jumpTo = null;
-    if (!target || target.file !== this.file) return;
-    const items = this.sourceItems();
-    const idx = items.findIndex((it) => it.kind === "line" && it.n === Math.min(target.start, this.lines.length));
-    if (idx < 0) return;
-    this.scroll.scroll_to_item(items.length - 1);
-    cx.timer.after(30, (cx) => { this.scroll.scroll_to_item(Math.max(0, idx - 2)); cx.notify(); });
+    const doc = this.cache.get(this.file);
+    if (!target || target.file !== this.file || !doc) return;
+    const line = Math.max(1, Math.min(target.start, doc.lines.length) - 2);
+    const idx = this.sourceParts(this.file, doc).findIndex((p) => p.to >= line);
+    this.scroll.scroll_to_item(doc.source.length - 1);
+    cx.timer.after(30, (cx) => { this.scroll.scroll_to_item(idx); cx.notify(); });
+    cx.notify();
   }
 
   // XH: the doc's raw markdown, or in Source mode the marked lines. Rendered text can't be
@@ -700,48 +818,50 @@ export default class Reader extends View {
   }
 
 
-  sourceView(t) {
-    const width = 26 + 8 * String(this.lines.length).length;
+  // Source lines `from` to `to`, each followed by its comment cards and the comment box.
+  sourceRows(file, doc, from, to) {
+    const t = theme(), n = doc.lines.length, width = 26 + 8 * String(n).length;
     const agent = this.targetAgent();
-    const m = this.mark && this.mark.file === this.file ? this.mark : null;
-    const commented = new Set();
-    for (const c of this.comments) if (c.file === this.file) for (let i = c.start; i <= c.end; i++) commented.add(i);
-    let fenced = false;
-    const fenceOf = this.lines.map((l) => {
-      if (FENCE.test(l)) { fenced = !fenced; return true; }
-      return fenced;
-    });
-    const items = this.sourceItems().map((it) => {
-      if (it.kind === "card") {
-        return div().pl(width + 12).pr(16).child(commentCard(t, {
-          c: it.c, onEdit: (cx) => this.edit(it.c, cx), onDelete: (cx) => this.remove(it.c.id, cx),
-        }));
+    const m = this.mark?.file === file ? this.mark : null;
+    const comments = this.comments.filter((c) => c.file === file);
+    const endsAt = (x, line) => Math.min(Math.max(x.end, 1), n) === line;
+    const inset = (el) => div().pl(width + 12).pr(16).child(el);
+    const rows = [];
+    for (let i = from; i <= Math.min(to, n); i++) {
+      const text = doc.lines[i - 1], fenced = doc.fenced[i - 1];
+      const marked = Boolean(m) && i >= m.start && i <= m.end;
+      const heading = !fenced && HEADING.test(text);
+      rows.push(h_flex().id(`ln-${i}`).w_full().pl(12).pr(16).items_start()
+        .when(marked, (el) => el.bg(t.selection))
+        .child(gutter(t, { id: `g-${i}`, line: i, width, marked, hasComment: comments.some((c) => i >= c.start && i <= c.end),
+          onMark: (line, shift, cx) => this.markLine(line, shift, cx) }))
+        .child(div().flex_1().min_w(0).font_family(MONO).text_size(13)
+          .when(fenced, (el) => el.bg(t.surface).text_color(t.muted))
+          .when(heading, (el) => el.font_semibold().text_color(t.foreground))
+          .child(text === "" ? " " : noLigatures(text))));
+      for (const c of comments) {
+        if (c.id === this.editing || !endsAt(c, i)) continue;
+        rows.push(inset(commentCard(t, { c, onEdit: (cx) => this.edit(c, cx), onDelete: (cx) => this.remove(c.id, cx) })));
       }
-      if (it.kind === "box") {
-        return div().pl(width + 12).pr(16).child(commentBox(t, {
+      if (m && endsAt(m, i)) {
+        rows.push(inset(commentBox(t, {
           id: "rv-box", textarea: this.box, editing: Boolean(this.editing),
           canSend: Boolean(agent) && !this.sending, sendTip: this.sending ? "Sending…" : "No agent to send to",
           onCancel: (cx) => { this.resetBox(); cx.notify(); },
           onAdd: (cx) => this.addToReview(cx), onSend: (cx) => this.sendNow(cx), onSave: (cx) => this.saveEdit(cx),
-        }));
+        })));
       }
-      const n = it.n, text = this.lines[n - 1];
-      const marked = Boolean(m) && n >= m.start && n <= m.end;
-      const heading = !fenceOf[n - 1] && HEADING.test(text);
-      return h_flex().id(`ln-${n}`).w_full().pl(12).pr(16).items_start()
-        .when(marked, (el) => el.bg(t.selection))
-        .child(gutter(t, { id: `g-${n}`, line: n, width, marked, hasComment: commented.has(n),
-          onMark: (line, shift, cx) => this.markLine(line, shift, cx) }))
-        .child(div().flex_1().min_w(0).font_family(MONO).text_size(13)
-          .when(fenceOf[n - 1], (el) => el.bg(t.surface).text_color(t.muted))
-          .when(heading, (el) => el.font_semibold().text_color(t.foreground))
-          .child(text === "" ? " " : noLigatures(text)));
-    });
+    }
+    return rows;
+  }
+
+  sourceView(cx, doc) {
+    this.syncSource(cx, doc);
     return div().id(`rd-src-${this.file}`).flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).py(12)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && (this.mark || this.editing)) { this.resetBox(); cx.notify(); }
       })
-      .children(items);
+      .children(doc.source.map((p, i) => div().id(`src-part-${i}`).w_full().child(p.view)));
   }
 
   // Width slider and readout. The rightmost detent is Fit window. Rendered mode only.
@@ -780,16 +900,20 @@ export default class Reader extends View {
           })
         : null;
     let body;
-    if (this.text === null) {
+    const doc = this.cache.get(this.file);
+    if (this.text === null || !doc) {
       body = div().flex_1().p(24).text_color(t.dim).child(this.error ?? "Loading…");
     } else if (this.mode === "source") {
-      body = this.sourceView(t);
+      body = this.sourceView(cx, doc);
     } else {
       const { fit, px } = this.shownWidth();
+      const parts = doc.views;
       body = div().id(`rd-scroll-${this.file}`).flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.doc.mdScroll)
         .child(v_flex().id("rd-md").w_full().when(!fit, (el) => el.max_w(px)).mx_auto().px(8).py(8)
-          .on_size_change((size, cx) => { this.mdWidth = size.width; this.syncMd(); })
-          .child(this.mdView));
+          .on_size_change((size, cx) => { this.mdWidth = size.width; this.syncMd(cx); })
+          .children(doc.chunks
+            ? parts.map((view, i) => div().id(`md-part-${i}`).when(i > 0, (el) => el.mt(MD_JOIN)).child(view))
+            : [div().p(24).text_color(t.dim).child("Loading…")]));
     }
     return v_flex().id("reader").size_full().min_h(0).bg(t.background).text_color(t.foreground)
       .child(this.header(t))

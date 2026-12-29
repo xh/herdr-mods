@@ -1,5 +1,5 @@
 import { describe, expect, test } from "./testing.js";
-import { columnWidths, parse, pieces, plain, resolveLink, runs, splitFrontmatter } from "./mdmodel.js";
+import { chunks, columnWidths, parse, pieces, plain, resolveLink, runs, sections, splitFrontmatter } from "./mdmodel.js";
 
 const inline = (md) => runs(parse(md)[0].tokens);
 
@@ -109,5 +109,48 @@ describe("splitFrontmatter", () => {
     const tokens = parse("---\nname: x\n---\n\n# Title\n");
     expect(tokens[0]).toEqual({ type: "frontmatter", fields: [{ key: "name", value: "x" }] });
     expect(tokens.filter((t) => t.type === "heading").length).toBe(1);
+  });
+});
+
+describe("sections", () => {
+  const long = "word ".repeat(20) + "\n\n";
+
+  test("cuts before headings and keeps all the text", () => {
+    const text = `# A\n\n${long}## B\n\n${long}## C\n\nend\n`;
+    const parts = sections(text, 50);
+    expect(parts.map((p) => p.split("\n")[0])).toEqual(["# A", "## B", "## C"]);
+    expect(parts.join("")).toEqual(text);
+  });
+});
+
+describe("parse of a long doc", () => {
+  test("matches a parse in one piece, links from later sections included", () => {
+    const body = "Some **text** with a [link][ref] and `code`.\n\n- one\n- two\n\n".repeat(60);
+    const tokens = parse(`# A\n\n${body}## B\n\n${body}[ref]: http://x\n`);
+    expect(tokens.filter((t) => t.type === "heading").map((t) => t.text)).toEqual(["A", "B"]);
+    expect(runs(tokens.find((t) => t.type === "paragraph").tokens).find((r) => r.href)).toEqual({ href: "http://x", text: "link" });
+  });
+});
+
+describe("parse around a cut", () => {
+  const long = "word ".repeat(700) + "\n\n";
+  const types = (md) => parse(md).filter((t) => t.type !== "space").map((t) => t.type);
+
+  test("a fence or HTML block that holds a heading stays whole", () => {
+    for (const [block, type] of [["```sh\n\n# no\n```", "code"], ["~~~\n```\n\n# no\n~~~", "code"], ["<!--\n\n# no\n-->", "html"], ["<pre>\n\n# no\n</pre>", "html"]]) {
+      expect(types(`${long}${block}\n\n# yes\n`)).toEqual(["paragraph", type, "heading"]);
+    }
+  });
+
+  test("an unclosed fence runs to the end", () => {
+    expect(types(`${long}\`\`\`\n\n# no\n\n${long}# no\n`)).toEqual(["paragraph", "code"]);
+  });
+});
+
+describe("chunks", () => {
+  test("groups tokens by source size, in order", () => {
+    const tk = (n) => ({ raw: "x".repeat(n) });
+    expect(chunks([tk(4), tk(4), tk(4), tk(30), tk(1)], 10).map((c) => c.length)).toEqual([2, 1, 1, 1]);
+    expect(chunks([])).toEqual([]);
   });
 });
