@@ -8,10 +8,10 @@ import { spaces, panes, agents, focused, exec, readTextFile, watchFolder, theme,
 import { highlightSteps, langOf, wrapTokens } from "./highlight.js";
 import { anchorOf, formatReview, layoutDiff, snippet, wrap } from "./comments.js";
 import { LOG_FORMAT, age, clip, parseCommits, parseShortstat } from "./commits.js";
-import { parse, resolveLink } from "./mdmodel.js";
+import { resolveLink } from "./mdmodel.js";
 import { buildTreeSteps, mergeFiles, parseIgnored, parseListing, sameFiles, sortFiles, treeMove, walkTree } from "./filelist.js";
 import { anyRelevant, watchPlan } from "./watchfilter.js";
-import { MarkdownView } from "./markdown.js";
+import { MarkdownParts, parseInRuns } from "./markdown.js";
 import Note from "./note.js";
 import FontPicker from "./fonts.js";
 
@@ -108,7 +108,7 @@ class Panel extends View {
     this.agentStatus = {};
     this.projectTabs = {};
     this.fetchedAt = {}; this.stats = {};
-    this.mdView = cx.new(MarkdownView, {});
+    this.md = new MarkdownParts();
     this.listScroll = ScrollHandle.new(); this.listVScroll = VirtualListScrollHandle.new();
     this.watchProjects(cx);
     this.retarget(cx);
@@ -554,8 +554,13 @@ class Panel extends View {
   async load(context, cx) {
     const file = this.files[this.sel];
     this.open = file?.path ?? null;
-    this.mdText = this.mdTokens = null;
-    this.syncMd();
+    // A reload of the same markdown file keeps the rendered doc up until the new text is parsed.
+    const mdKey = file ? JSON.stringify([this.root, this.on, file.path]) : null;
+    if (mdKey !== this.mdKey) {
+      this.mdKey = mdKey;
+      this.mdText = this.mdChunks = this.mdParsed = null;
+      this.syncMd(cx);
+    }
     if (!file) { this.setLines([]); return; }
     let lines;
     let plain = false;
@@ -584,21 +589,28 @@ class Panel extends View {
     const pause = async () => { await new Promise((done) => cx.timer.after(0, done)); return this.context === context && this.open === file.path; };
     for (const _ of highlightSteps(this.rows, file.path, 400)) if (!(await pause())) return;
     this.mdText = md;
-    if (md && this.markdown && !(await pause())) return;
-    this.mdTokens = md && this.markdown ? parse(md) : null;
-    this.syncMd();
+    await this.parseMd(cx);
   }
 
-  // Rendered markdown is a view of its own, so this panel's frequent renders don't rebuild it. Parsing stays out of
-  // render too: a long document takes a few hundred ms.
-  syncMd() {
-    const props = {
-      tokens: this.mdTokens, width: (this.viewW ?? 600) - 60, fontSize: this.fontSize, textFont: pick("review.textFont"), codeFont: codeFont(),
+  // Parses the open markdown file, when rendered markdown is on and this text isn't parsed yet.
+  async parseMd(cx) {
+    const text = this.mdText;
+    if (!this.markdown || this.mdParsed === text) return;
+    const run = this.mdRun = {};
+    const list = text ? await parseInRuns(text, cx, () => this.mdRun === run && this.mdText === text) : [];
+    if (!list) return;
+    this.mdParsed = text;
+    this.mdChunks = list;
+    this.syncMd(cx);
+  }
+
+  // Rendered markdown is in views of its own, so this panel's frequent renders don't rebuild it.
+  syncMd(cx) {
+    this.mdSent = {
+      width: (this.viewW ?? 600) - 60, fontSize: this.fontSize, textFont: pick("review.textFont"), codeFont: codeFont(),
       lineHeight: spacing(), token: (tk) => this.token(tk, theme()), onLink: (href, cx) => this.followLink(href, cx),
     };
-    if (["tokens", "width", "fontSize", "textFont", "codeFont", "lineHeight"].every((k) => this.mdSent?.[k] === props[k])) return;
-    this.mdSent = props;
-    this.mdView.set_props(props);
+    this.md.set(cx, this.mdChunks ?? null, this.mdSent);
   }
 
   // Web links open in the browser; relative ones select that file when the list has it.
@@ -783,7 +795,7 @@ class Panel extends View {
 
   toggleMarkdown(cx) {
     setShared("review.markdown", !this.markdown);
-    if (this.markdown && this.mdText && !this.mdTokens) cx.spawn(async (cx) => { this.mdTokens = parse(this.mdText); this.syncMd(); cx.notify(); });
+    if (this.mdText) cx.spawn(async (cx) => this.parseMd(cx));
     cx.notify();
   }
 
@@ -1085,7 +1097,7 @@ class Panel extends View {
     this.sizeText();
     // A text size or font change reaches the markdown view outside render, which can't update a child.
     if (this.mdSent && (this.mdSent.fontSize !== this.fontSize || this.mdSent.textFont !== pick("review.textFont")
-      || this.mdSent.codeFont !== codeFont() || this.mdSent.lineHeight !== spacing())) cx.timer.after(0, () => this.syncMd());
+      || this.mdSent.codeFont !== codeFont() || this.mdSent.lineHeight !== spacing())) cx.timer.after(0, (cx) => this.syncMd(cx));
     // A vertical bar takes a gutter, which narrows the text and can rewrap it: lay out again with one when it overflows.
     const bare = this.diffLayout(0), vbar = bare.height > (this.viewH ?? Infinity);
     const { items, shown, wrapped, hbar } = vbar ? this.diffLayout(GUTTER) : bare;
@@ -1163,8 +1175,8 @@ class Panel extends View {
           ...(isMd ? [{ id: "markdown", label: "Rendered markdown", key: "m", on: this.markdown, keep: true, act: (cx) => this.toggleMarkdown(cx) }] : []),
         ] }, ...this.textMenu()], t)))
       .when(rendered, (e) => e.child(v_flex().id("review-md").flex_1().min_h(0).overflow_y_scrollbar()
-        .on_size_change((size, cx) => { this.measure("viewW", "viewH")(size, cx); this.syncMd(); })
-        .child(this.mdView)))
+        .on_size_change((size, cx) => { this.measure("viewW", "viewH")(size, cx); this.syncMd(cx); })
+        .children(this.md.elements())))
       .when(!rendered, (e) => e.child(h_flex().flex_1().min_h(0).font_family(codeFont()).text_size(this.fontSize).on_size_change(this.measure("viewW", "viewH"))
         .child(div().flex_1().min_w(0).h_full().relative()
         // Both axes, though only x overflows: an x-only area turns a vertical wheel into a horizontal scroll.

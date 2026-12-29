@@ -9,8 +9,7 @@ import { resolveLink } from "./links.js";
 import { splitLines, makeComment, reanchor, formatMessage } from "./review/review.js";
 import { MONO, agentLabel, button, gutter, commentBox, commentCard, reviewPanel, targetList } from "./review/review-ui.js";
 // XH: md/ is a verbatim copy of the review mod's renderer (markdown.js, mdmodel.js, highlight.js, vendor/marked).
-import { MarkdownView } from "./md/markdown.js";
-import { chunks, parseSteps } from "./md/mdmodel.js";
+import { MarkdownParts, parseInRuns } from "./md/markdown.js";
 
 const MAX = 1000000;
 // Proportional body text, so inline code and code blocks (monospace) stand out. Geist ships with Herdr.
@@ -18,12 +17,8 @@ const BODY_FONT = "Geist";
 const BODY_SIZE = 15;
 // MarkdownView pads its content 24px left and right, inside the reader's own 8px.
 const MD_PAD = 64;
-// It also pads 16px above and below, and leaves 12px between blocks. Stacked parts of one doc overlap to match.
-const MD_JOIN = 12 - 16 * 2;
-// XH: Herdr kills a JS run that takes too long (a render at about 50ms), without an error. So a doc is parsed in
-// runs of about this many ms, and rendered in parts.
-const SLICE = 10;
-// Source mode also draws in parts, each its own view. More lines than PART_LINES * PART_MAX make bigger parts, not more.
+// XH: Herdr kills a JS run that takes too long, without an error. So Source mode draws in parts, each its own view.
+// More lines than PART_LINES * PART_MAX make bigger parts, not more.
 const PART_LINES = 10, PART_MAX = 150;
 // Source lines to redraw per tick.
 const TICK_LINES = 100;
@@ -86,8 +81,8 @@ class SourcePart extends View {
 export default class Reader extends View {
   init(_props, cx) {
     this.on = props()?.on ?? null;
-    // file -> {text, lines, fenced, parsed, chunks, views, source}: switching docs shows the last text at once.
-    // `parsed` is the text that `chunks` came from. `views` holds one MarkdownView per chunk.
+    // file -> {text, lines, fenced, parsed, chunks, md, source}: switching docs shows the last text at once.
+    // `parsed` is the text that `chunks` came from. `md` draws them (MarkdownParts).
     // `source` holds the source view's parts: {view, key}.
     // Rendered markdown is in child views, so this reader's frequent renders don't rebuild it.
     // Their props change outside render only (syncMd): a render can't update a child.
@@ -161,33 +156,19 @@ export default class Reader extends View {
       this.error = error;
       if (error) this.forget(file, cx);
       else {
-        const doc = this.cache.get(file) ?? { chunks: null, views: [], source: [] };
+        const doc = this.cache.get(file) ?? { chunks: null, md: new MarkdownParts(), source: [] };
         this.cache.set(file, Object.assign(doc, { text: this.text, lines: this.lines, fenced: fencedLines(this.lines), parsed: null }));
         this.reanchorFile(file, this.lines);
         this.reanchorMark(file, this.lines);
         // Source mode can show now. Parsing a long doc takes a moment.
         cx.notify();
-        const tokens = await this.parseSliced(text, cx, () => token === this.token && run === this.loadRun);
-        if (!tokens) return;
-        Object.assign(doc, { parsed: text, chunks: chunks(tokens) });
+        const chunks = await parseInRuns(text, cx, () => token === this.token && run === this.loadRun);
+        if (!chunks) return;
+        Object.assign(doc, { parsed: text, chunks });
         this.syncMd(cx);
       }
       cx.notify();
     });
-  }
-
-  // The markdown tokens of `text`, or null once live() says the result is no longer wanted.
-  async parseSliced(text, cx, live) {
-    const steps = parseSteps(text);
-    for (;;) {
-      await pause(cx);
-      if (!live()) return null;
-      const until = Date.now() + SLICE;
-      do {
-        const { done, value } = steps.next();
-        if (done) return value;
-      } while (Date.now() < until);
-    }
   }
 
   // Drops a doc's cached text and views. The views go after the next render, which no longer shows them.
@@ -195,8 +176,8 @@ export default class Reader extends View {
     const doc = this.cache.get(file);
     if (!doc) return;
     this.cache.delete(file);
-    doc.synced = null; // stops a syncMd still adding views
-    cx.timer.after(100, () => [...doc.views, ...doc.source.map((p) => p.view)].forEach((v) => v.release()));
+    doc.md.release(cx);
+    cx.timer.after(100, () => doc.source.forEach((p) => p.view.release()));
   }
 
   watch(cx) {
@@ -256,31 +237,13 @@ export default class Reader extends View {
     this.saveDocs();
   }
 
-  // Hands the current doc's parsed markdown and the measured width to its markdown views, one per tick.
-  // A newer call for the same doc takes over. On a reload the old parts stay up until replaced, so the
-  // scroll spot holds.
+  // Hands the current doc's parsed markdown and the measured width to its markdown parts.
   syncMd(cx) {
     const doc = this.cache.get(this.file);
     if (!doc?.chunks) return;
-    const list = doc.chunks, width = Math.max(200, (this.mdWidth ?? 760) - MD_PAD);
-    if (doc.synced?.list === list && doc.synced.width === width) return;
-    const sync = doc.synced = { list, width };
-    cx.spawn(async (cx) => {
-      for (let i = 0; i < list.length; i++) {
-        if (doc.synced !== sync) return;
-        doc.views[i] ??= cx.new(MarkdownView, {});
-        doc.views[i].set_props({
-          tokens: list[i], width, fontSize: BODY_SIZE, textFont: BODY_FONT,
-          token: (tk) => codeToken(tk, theme()), onLink: (href, cx) => this.follow(href, cx),
-        });
-        cx.notify();
-        await pause(cx);
-      }
-      if (doc.synced !== sync) return;
-      const extra = doc.views.splice(list.length);
-      if (!extra.length) return;
-      cx.notify();
-      cx.timer.after(100, () => extra.forEach((v) => v.release()));
+    doc.md.set(cx, doc.chunks, {
+      width: Math.max(200, (this.mdWidth ?? 760) - MD_PAD), fontSize: BODY_SIZE, textFont: BODY_FONT,
+      token: (tk) => codeToken(tk, theme()), onLink: (href, cx) => this.follow(href, cx),
     });
   }
 
@@ -907,13 +870,10 @@ export default class Reader extends View {
       body = this.sourceView(cx, doc);
     } else {
       const { fit, px } = this.shownWidth();
-      const parts = doc.views;
       body = div().id(`rd-scroll-${this.file}`).flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.doc.mdScroll)
         .child(v_flex().id("rd-md").w_full().when(!fit, (el) => el.max_w(px)).mx_auto().px(8).py(8)
           .on_size_change((size, cx) => { this.mdWidth = size.width; this.syncMd(cx); })
-          .children(doc.chunks
-            ? parts.map((view, i) => div().id(`md-part-${i}`).when(i > 0, (el) => el.mt(MD_JOIN)).child(view))
-            : [div().p(24).text_color(t.dim).child("Loading…")]));
+          .children(doc.md.elements()));
     }
     return v_flex().id("reader").size_full().min_h(0).bg(t.background).text_color(t.foreground)
       .child(this.header(t))

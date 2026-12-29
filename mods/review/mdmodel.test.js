@@ -153,4 +153,20 @@ describe("chunks", () => {
     expect(chunks([tk(4), tk(4), tk(4), tk(30), tk(1)], 10).map((c) => c.length)).toEqual([2, 1, 1, 1]);
     expect(chunks([])).toEqual([]);
   });
+
+  test("cuts a long list between items and keeps the numbering", () => {
+    const [list] = parse(["3. one", "4. two", "5. three", "6. four"].join("\n"));
+    const parts = chunks([list], 16);
+    expect(parts.map((c) => c[0].items.map((it) => it.text))).toEqual([["one", "two"], ["three", "four"]]);
+    expect(parts.map((c) => c[0].start)).toEqual([3, 5]);
+    expect(parts.map((c) => c[0].gap)).toEqual([undefined, 3]);
+  });
+
+  test("cuts a long table between rows, with the whole table's column lengths", () => {
+    const [table] = parse("| a | b |\n|---|---|\n| 1 | long cell |\n| 2 | x |\n| 3 | y |\n");
+    const parts = chunks([table], 20).map((c) => c[0]);
+    expect(parts.map((p) => p.rows.map((r) => r[0].text))).toEqual([["1"], ["2", "3"]]);
+    expect(parts.map((p) => [p.from, p.last, p.gap])).toEqual([[0, false, undefined], [1, true, 0]]);
+    expect(parts.map((p) => p.lens)).toEqual([[1, 9], [1, 9]]);
+  });
 });

@@ -76,18 +76,56 @@ function takeOpenBlock(tokens) {
   return raw;
 }
 
-/** Block tokens grouped into runs of about `size` source characters, so a long doc can render a piece at a time. */
+/**
+ * Block tokens grouped into runs of about `size` source characters, so a long doc can render a piece at a time. A longer
+ * list or table is cut between items or rows. Each later piece is a token of its own, with `gap`, the space to the one
+ * before.
+ */
 export function chunks(tokens, size = 3000) {
   const out = [];
   let left = 0;
-  for (const tk of tokens) {
+  for (const tk of tokens.flatMap((tk) => pieceTokens(tk, size))) {
     const n = tk.raw?.length ?? 0;
-    if (!out.length || left < n) { out.push([]); left = size; }
+    if (!out.length || left < n || tk.gap !== undefined) { out.push([]); left = size; }
     out[out.length - 1].push(tk);
     left -= n;
   }
   return out;
 }
+
+// A table piece also has `lens`, the whole table's cell lengths, so its columns line up, and `from` and `last`, its place.
+function pieceTokens(tk, size) {
+  if ((tk.type !== "list" && tk.type !== "table") || tk.raw.length <= size) return [tk];
+  if (tk.type === "list") {
+    return ranges(tk.items.map((it) => it.raw.length), size).map(([from, to]) => {
+      const items = tk.items.slice(from, to), start = tk.ordered ? (Number(tk.start) || 1) + from : tk.start;
+      return { ...tk, items, start, raw: items.map((it) => it.raw).join(""), ...(from ? { gap: listGap(tk) } : {}) };
+    });
+  }
+  const lens = columnLengths(tk), rowLens = tk.rows.map((r) => r.reduce((n, cell) => n + cell.text.length + 3, 0));
+  return ranges(rowLens, size).map(([from, to]) => ({
+    ...tk, rows: tk.rows.slice(from, to), lens, from, last: to === tk.rows.length,
+    raw: " ".repeat(rowLens.slice(from, to).reduce((a, b) => a + b, 0)), ...(from ? { gap: 0 } : {}),
+  }));
+}
+
+// [from, to) ranges over `lens` that each add up to at most `size`, or hold one entry.
+function ranges(lens, size) {
+  const out = [];
+  let from = 0, n = 0;
+  lens.forEach((len, i) => {
+    if (i > from && n + len > size) { out.push([from, i]); from = i; n = 0; }
+    n += len;
+  });
+  out.push([from, lens.length]);
+  return out;
+}
+
+/** The longest cell text in each column of a table, header included. */
+export const columnLengths = (tk) => tk.header.map((h, c) => Math.max(h.text.length, ...tk.rows.map((r) => r[c]?.text.length ?? 0)));
+
+/** The space between a list's items. */
+export const listGap = (tk) => (tk.loose ? 8 : 3);
 
 // YAML frontmatter at the top of a doc.
 const OPEN = /^\uFEFF?---[ \t]*\r?\n/;
