@@ -30,8 +30,9 @@ export default class Tabs extends View {
   // Side blocks are remembered per space: switching shows that space's choice
   // (closed if it never had one), and opening or closing one records it.
   // key: localStorage key. now: the block's state (null = closed). wanted: maps a stored
-  // state to one that can be shown. apply: shows a state.
-  syncPerSpace(key, space, now, wanted, apply) {
+  // state to one that can be shown. apply: shows a state. chosen: optional, called with the new
+  // state when the user opened or closed the block, not when a space switch restored it.
+  syncPerSpace(key, space, now, wanted, apply, chosen) {
     if (!space) return;
     const st = this.perSpace[key] ??= { map: JSON.parse(localStorage.getItem(key) ?? "{}") };
     if (space.id !== st.space) {
@@ -54,6 +55,7 @@ export default class Tabs extends View {
     if (st.map[space.id] === now) return;
     st.map[space.id] = now;
     localStorage.setItem(key, JSON.stringify(st.map));
+    chosen?.(now);
   }
 
   // XH: keep each agent tab's real name in step with its agent's terminal title (Claude Code's
@@ -153,7 +155,9 @@ export default class Tabs extends View {
     // XH: the review block too, so opening it in one space doesn't leave it open in the others.
     const review = find(root, "review");
     if (review) this.syncPerSpace("reviews", space, review.hidden ? null : "open", v => v,
-      want => run(want ? "layout.show" : "layout.hide", { id: "review" }));
+      want => run(want ? "layout.show" : "layout.hide", { id: "review" }),
+      // XH: opening it (button or cmd-r) gives it the keyboard, so its keys work at once.
+      now => { if (now) run("review.focus"); });
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(24).px(8).gap(5).flex_none().items_center().rounded(4)

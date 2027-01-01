@@ -26,7 +26,7 @@ Code review panel. John Haynes wrote it (`haynesjm42/herdr-mods`, `review/mods/r
 
 ## Notes
 
-- Open or closed is remembered per space by `xh-tabs` (`syncPerSpace`, localStorage `reviews`). A space never seen opens it closed.
+- Open or closed is remembered per space by `xh-tabs` (`syncPerSpace`, localStorage `reviews`). A space never seen opens it closed. When the user opens it, `xh-tabs` also runs `review.focus`, so its keys work at once.
 - Suggested keys: `cmd-r` toggles the `review` block, `cmd-shift-r` sends comments to the tab's agent. The toggle and the `q` key need the block id `review`.
 - Folder icons use the font "Symbols Nerd Font", which a machine may not have.
 - With no projects mod, `~/.local/state/herdr-project` is absent and the panel follows the space folder.

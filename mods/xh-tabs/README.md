@@ -8,6 +8,7 @@ A tab bar, cloned from Herdr's `tabs` mod. It adds:
 - Agent tabs follow their agent's session name (Claude Code's `/rename`), unless you named the tab by hand.
 - A record of recently shown tabs, newest first, in shared `xh-tabs.recent`. `xh-picker` sorts by it.
 - A Review button that toggles the `review` block, and a Files button for Herdr's panel.
+- Opening the `review` block (button or key) gives it the keyboard. Restoring it on a space switch does not.
 - Side blocks (`panel`, `review`) are remembered per space.
 - Windows-style window buttons when the window draws its own.
 
